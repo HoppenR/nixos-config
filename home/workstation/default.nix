@@ -75,6 +75,11 @@ in
         nix-output-monitor
         scrcpy
         wl-clipboard
+        telegram-desktop
+        wezterm
+        ;
+      inherit (pkgs.wezterm)
+        terminfo
         ;
     };
     pointerCursor = {
@@ -93,9 +98,10 @@ in
   };
 
   imports = [
+    inputs.caelestia-shell.homeManagerModules.default
     ../lab/hyprland.nix
     ./hyprland-binds.nix
-    ./waybar.nix
+    ./caelestia.nix
   ];
 
   programs = {
@@ -114,6 +120,7 @@ in
       enable = true;
       git = true;
       icons = "auto";
+      enableZshIntegration = true;
       extraOptions = [
         "--group-directories-first"
       ];
@@ -187,17 +194,13 @@ in
     joplin-desktop = {
       enable = true;
 
-      # TODO: remove unstable package version at 26.11
-      package = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.joplin-desktop;
-
-      general.editor = "${lib.getExe pkgs.wezterm} start -- ${lib.getExe config.programs.neovim.finalPackage}";
-      extraConfig = {
+      settings = {
+        editor = "${lib.getExe pkgs.wezterm} start -- ${lib.getExe config.programs.neovim.finalPackage}";
+        "editor.keyboardMode" = "vim";
         "sync.9.path" = "https://joplin.${osConfig.networking.domain}";
         "sync.9.username" = identities.people.${mainUser}.email;
-      };
-      sync = {
-        interval = "5m";
-        target = "joplin-server";
+        "sync.interval" = 300;
+        "sync.target" = 9;
       };
     };
     jujutsu = {
@@ -222,6 +225,23 @@ in
     };
     obs-studio = {
       enable = true;
+    };
+    pi-coding-agent = {
+      enable = true;
+      configDir = "${config.xdg.configHome}/pi/agent";
+      settings = {
+        defaultProvider = "claude-bridge";
+        defaultModel = "claude-sonnet-4-6";
+        enabledModels = [
+          "claude-bridge/*"
+        ];
+        packages = [
+          "npm:@termdraw/pi"
+          "npm:pi-permission-system"
+          "npm:pi-claude-bridge"
+        ];
+        theme = "dark";
+      };
     };
     wezterm = {
       enable = true;
@@ -256,10 +276,6 @@ in
         wezterm.on('format-window-title', function(tab, pane, tabs, panes, config)
           local user_vars = tab.active_pane.user_vars
           local title = tab.active_pane.title
-          local nix_shell = user_vars.IN_NIX_SHELL
-          if nix_shell and nix_shell ~= "" then
-              title = ' ' .. title
-          end
           return title
         end)
 
@@ -267,7 +283,7 @@ in
           font = wezterm.font("monospace"),
           font_size = 17.0,
           color_scheme = "Tokyo Night",
-          window_background_opacity = 0.9,
+          window_background_opacity = 0.95,
           text_background_opacity = 1.0,
           audible_bell = "Disabled",
           visual_bell = {
@@ -277,6 +293,7 @@ in
           },
           scrollback_lines = 5000,
           enable_tab_bar = true,
+          tab_max_width = 40,
           use_fancy_tab_bar = false,
           tab_bar_at_bottom = false,
           hide_tab_bar_if_only_one_tab = false,
@@ -301,8 +318,10 @@ in
     };
     zsh = {
       initContent = /* zsh */ ''
+        if [[ -f ~/.local/state/caelestia/sequences.txt ]]; then
+          cat "${config.home.homeDirectory}/.local/state/caelestia/sequences.txt"
+        fi
         function reset_prog_title() {
-          printf "\033]1337;SetUserVar=%s=%s\007" "IN_NIX_SHELL" "$(print -n "$IN_NIX_SHELL" | base64)"
           print -Pn "\e]2;%~\a"
         }
         function set_running_title() {
@@ -318,60 +337,19 @@ in
       };
       shellAliases = {
         run0 = "${pkgs.systemd}/bin/run0 --background='48;2;0;95;96' --setenv=TERM=xterm-256color --via-shell";
+
+        ls = "eza";
+        ll = "eza -la";
       };
     };
   };
 
   services = {
-    gpg-agent.pinentry.package = pkgs.wayprompt;
-    hypridle = {
+    cliphist = {
       enable = true;
-      settings = {
-        general = {
-          lock_cmd = "${pkgs.procps}/bin/pidof --single-shot hyprlock || ${lib.getExe pkgs.hyprlock} --grace 0";
-          unlock_cmd = "${pkgs.procps}/bin/pkill -USR1 hyprlock";
-          before_sleep_cmd = "${pkgs.systemd}/bin/loginctl lock-session";
-          after_sleep_cmd = "${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'";
-        };
-        listener = [
-          {
-            timeout = 900;
-            on-timeout = "${pkgs.systemd}/bin/loginctl lock-session";
-          }
-          {
-            timeout = 1200;
-            on-timeout = "${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'";
-            on-resume = "${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'";
-          }
-          {
-            timeout = 1800;
-            on-timeout = "${pkgs.systemd}/bin/systemctl suspend";
-          }
-        ];
-      };
     };
-    hyprlauncher = {
-      enable = true;
-      settings = {
-        finders = {
-          desktop_icons = false;
-          desktop_launch_prefix = "uwsm app -- ";
-        };
-        ui = {
-          window_size = "800 520";
-        };
-      };
-    };
-    hyprpaper = {
-      enable = true;
-      settings = {
-        splash = false;
-        preload = lib.unique (map (m: m.wallpaper) monitors);
-        wallpaper = map (m: {
-          monitor = "desc:${m.desc}";
-          path = m.wallpaper;
-        }) monitors;
-      };
+    gpg-agent = {
+      pinentry.package = pkgs.pinentry-qt;
     };
     hyprpolkitagent = {
       enable = true;
@@ -396,29 +374,6 @@ in
     };
     nextcloud-client = {
       enable = true;
-    };
-  };
-
-  systemd.user = {
-    services = {
-      hyprlauncher = {
-        Install.WantedBy = lib.mkForce [ ];
-      };
-      hyprnotify = {
-        Install = {
-          WantedBy = [ "graphical-session.target" ];
-        };
-        Service = {
-          ExecStart = "${pkgs.hyprnotify}/bin/hyprnotify";
-          Restart = "always";
-        };
-        Unit = {
-          After = [ "graphical-session.target" ];
-          ConditionEnvironment = "WAYLAND_DISPLAY";
-          Description = "`hyprctl notify` daemon for dbus clients";
-          PartOf = "graphical-session.target";
-        };
-      };
     };
   };
 
@@ -468,6 +423,11 @@ in
       };
     };
     configFile = {
+      "pi/agent/claude-bridge.json".text = builtins.toJSON {
+        provider = {
+          pathToClaudeCodeExecutable = "${lib.getExe pkgs.claude-code}";
+        };
+      };
       "hypr/hyprtoolkit.conf".text = ''
         background = 0xFF1B1C21
         base = 0xFF1E1F20

@@ -7,6 +7,12 @@
   ...
 }:
 let
+  # NOTE: adminuser/adminpassFile were removed in NixOS 26.11.
+  # On a fresh install with an empty DB, create the admin user manually:
+  #   sudo nextcloud-occ user:add admin
+  #   sudo nextcloud-occ group:adduser admin admin
+  # Password is "nextcloud/adminpass" in ../secrets/secrets.yaml
+
   rel = relations.rcloneMounts;
 in
 {
@@ -90,11 +96,6 @@ in
       };
 
       sops.secrets = {
-        "nextcloud-adminpass" = {
-          key = "nextcloud/adminpass";
-          owner = config.users.users.nextcloud.name;
-          inherit (config.users.users.nextcloud) group;
-        };
         "sftp-nextcloud-ssh-key" = {
           key = "sftp/nextcloud-ssh-key";
           owner = config.users.users.nextcloud.name;
@@ -165,7 +166,7 @@ in
           hostName = "cloud.${config.networking.domain}";
           https = true;
           maxUploadSize = "10G";
-          package = pkgs.nextcloud33;
+          package = pkgs.nextcloud35;
 
           # configureRedis runs redis as the nextcloud user instead of the
           # intended redis-nextcloud user
@@ -206,8 +207,6 @@ in
             ];
           };
           config = {
-            adminpassFile = config.sops.secrets."nextcloud-adminpass".path;
-            adminuser = "admin";
             dbtype = "pgsql";
             dbuser = "nextcloud";
           };

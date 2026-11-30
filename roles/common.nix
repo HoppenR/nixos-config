@@ -205,30 +205,9 @@ in
       };
     };
     run0 = {
-      # TODO: Use this for 26.11 instead of manual polkit.extraConfig:
-      #       https://github.com/NixOS/nixpkgs/pull/533341
-    };
-    polkit = {
       enable = true;
-      debug = true;
-      extraConfig = /* javascript */ ''
-        polkit.addRule(function(action, subject) {
-          if (action.id == "org.freedesktop.systemd1.manage-units" &&
-              subject.isInGroup("wheel") &&
-              subject.active &&
-              subject.local) {
-            return polkit.Result.AUTH_ADMIN_KEEP;
-          }
-        });
-        polkit.addRule(function(action, subject) {
-          if (action.id == "org.freedesktop.policykit.exec" &&
-              subject.isInGroup("wheel") &&
-              subject.active &&
-              subject.local) {
-            return polkit.Result.AUTH_ADMIN_KEEP;
-          }
-        });
-      '';
+      # TODO: allow remote persistent auth?
+      persistentAuth.enable = true;
     };
   };
 

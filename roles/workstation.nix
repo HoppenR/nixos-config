@@ -6,9 +6,63 @@
   inventory,
   topology,
   net,
+  writeZshBin,
   ...
 }:
 let
+  run-pi-sandbox = writeZshBin "run-pi-sandbox" /* zsh */ ''
+    export PI_DIR=''${XDG_CONFIG_HOME:-$HOME/.config}/pi
+
+    if [[ "$1" == "-w" ]]; then
+        WORKSPACE="$2"
+        shift 2
+    fi
+    WORKSPACE=''${WORKSPACE:-$PWD}
+    WORKSPACE=''${WORKSPACE:A}
+
+    mkdir -p "$PI_DIR/agent/sessions"
+    mkdir -p "$WORKSPACE"
+
+    export SANDBOX_HOME_DIR="$HOME/.local/state/pi-sandbox-home"
+    mkdir -p "$SANDBOX_HOME_DIR"
+
+    program=''${1:-${lib.getExe pkgs.pi-coding-agent}}
+    program=$(which $program)
+    program=''${program:A}
+    shift
+
+    cd "''${WORKSPACE}"
+    exec ${lib.getExe pkgs.bubblewrap} \
+        --unshare-uts \
+        --unshare-pid \
+        --chdir /workspace \
+        --dev /dev \
+        --die-with-parent \
+        --hostname pi-sandbox \
+        --proc /proc \
+        --tmpfs /tmp \
+        --ro-bind /etc/hosts /etc/hosts \
+        --ro-bind /etc/profiles/per-user/$USER /etc/profiles/per-user/$USER \
+        --ro-bind /etc/resolv.conf /etc/resolv.conf \
+        --ro-bind /etc/ssl/certs /etc/ssl/certs \
+        --ro-bind /nix/store /nix/store \
+        --ro-bind /run/current-system /run/current-system \
+        --ro-bind /bin/sh /bin/sh \
+        --ro-bind /usr/bin/env /usr/bin/env \
+        --bind "$SANDBOX_HOME_DIR" "$HOME" \
+        --bind "$PI_DIR" "$PI_DIR" \
+        --bind "$WORKSPACE" /workspace \
+        --bind /run/user/$UID /run/user/$UID \
+        --bind /nix/var/nix/daemon-socket /nix/var/nix/daemon-socket \
+        --setenv NIX_REMOTE daemon \
+        --setenv CLAUDE_CONFIG_DIR "$HOME/.local/state/claude" \
+        --setenv HOME "$HOME" \
+        --setenv PATH "${pkgs.nodejs}/bin:/etc/profiles/per-user/$USER/bin:/run/current-system/sw/bin" \
+        --setenv SSL_CERT_FILE "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt" \
+        -- \
+        $program "$@"
+  '';
+
   machine = inventory.${config.networking.hostName};
   gateway = topology.${machine.topology}.gateway;
 in
@@ -48,6 +102,9 @@ in
   };
 
   environment.systemPackages = builtins.attrValues {
+    inherit
+      run-pi-sandbox
+      ;
     inherit (pkgs)
       android-tools
       ;
@@ -254,7 +311,17 @@ in
     };
   };
 
+  nix.settings = {
+    extra-substituters = [ "https://storm-mode.cachix.org" ];
+    extra-trusted-public-keys = [
+      "storm-mode.cachix.org-1:GlhdGSxxBzQVaOsJEtXQCGOf3mPocPFe2vZSVql1G3E="
+    ];
+  };
+
   programs = {
+    gpu-screen-recorder = {
+      enable = true;
+    };
     hyprland = {
       enable = true;
       withUWSM = true;
@@ -294,12 +361,10 @@ in
       builtins.elem (lib.getName pkg) [
         "steam"
         "steam-unwrapped"
+        "claude-code"
       ];
     overlays = [
       inputs.streamshower.overlays.default
-
-      # TODO: Remove these temporary fixes once waybar >= 0.15.1 is released
-      inputs.waybar-tmp-flake.overlays.default
     ];
   };
 
@@ -308,7 +373,7 @@ in
       enable = true;
       pulse.enable = true;
       alsa.enable = true;
-      jack.enable = true;
+      jack.enable = false;
     };
     resolved = {
       settings.Resolve = {
@@ -330,6 +395,9 @@ in
           yearly = 0;
         };
       };
+    };
+    upower = {
+      enable = true;
     };
   };
 }

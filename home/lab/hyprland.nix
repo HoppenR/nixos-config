@@ -155,8 +155,6 @@ in
             no_hardware_cursors = true;
           };
           general = {
-            gaps_in = 10;
-            gaps_out = 25;
             col = {
               active_border = {
                 colors = [

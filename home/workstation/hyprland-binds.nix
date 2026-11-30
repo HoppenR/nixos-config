@@ -13,6 +13,8 @@ let
 
   workspaceCharacters = lib.stringToCharacters "qwertyuiop";
   workspaceKeys = lib.listToAttrs (lib.imap1 (n: k: lib.nameValuePair k n) workspaceCharacters);
+
+  caelestia = lib.getExe config.programs.caelestia.cli.package;
 in
 {
   lab = {
@@ -30,12 +32,38 @@ in
         {
           mods = [ mod_apps ];
           key = "a";
-          exec_raw = lib.getExe pkgs.pavucontrol;
+          exec_raw = lib.getExe pkgs.pwvucontrol;
+        }
+        {
+          mods = [ mod_apps ];
+          key = "c";
+          exec_raw = [
+            caelestia
+            "clipboard"
+          ];
+        }
+        {
+          mods = [
+            mod_apps
+            "SHIFT"
+          ];
+          key = "c";
+          exec_raw = [
+            caelestia
+            "clipboard"
+            "--delete"
+          ];
         }
         {
           mods = [ mod_apps ];
           key = "d";
-          exec_raw = lib.getExe pkgs.hyprlauncher;
+          exec_raw = [
+            caelestia
+            "shell"
+            "drawers"
+            "toggle"
+            "launcher"
+          ];
         }
         {
           mods = [ mod_apps ];
@@ -57,6 +85,36 @@ in
             "save"
             "area"
             "${config.home.homeDirectory}/Pictures/Screenshots/snapshot_$(date +%F_%H-%M-%S).png"
+          ];
+        }
+        {
+          mods = [ mod_apps ];
+          key = "g";
+          exec_raw = [
+            caelestia
+            "shell"
+            "picker"
+            "openFreezeClip"
+          ];
+        }
+        {
+          mods = [ mod_apps ];
+          key = "m";
+          exec_raw = [
+            caelestia
+            "emoji"
+            "--picker"
+          ];
+        }
+        {
+          mods = [ mod_apps ];
+          key = "n";
+          exec_raw = [
+            caelestia
+            "shell"
+            "drawers"
+            "toggle"
+            "sidebar"
           ];
         }
         # --- Window Core Actions (hl.dsp.window) ---

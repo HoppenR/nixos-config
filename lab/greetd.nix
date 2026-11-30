@@ -5,50 +5,11 @@
   ...
 }:
 let
-  sp = builtins.fromJSON "\"\\u2007\"";
-  greetingCommon = lib.strings.escapeShellArg ''
-    ${sp}        | \| |_ _|\ \/ / (\_/)  / _ \/ __|        ${sp}
-    ${sp}        | .`  | |  >  < (='.'=)| (_) \__ \        ${sp}
-    ${sp}        |_|\_|___|/_/\_\(")_(")_\___/|___/        ${sp}
-  '';
-  roleArt = {
-    bifrost = lib.strings.escapeShellArg ''
-      ${sp}    .  _  | _ (_) __| _ \/ _ \/ __|_   _|  _  .    ${sp}
-      ${sp}   /  / \ | _ < | _||   / (_) \__ \ | |   / \  \   ${sp}
-      ${sp}  |  |   ||___/_|_| |_|_\\___/|___/ |_|  |   |  |  ${sp}
-      ${sp}   \ ════════════════════════════════════════  /   ${sp}
-      ${sp}    .  .  .  .  .  .  .  .  .  .  .  .  .  .  .    ${sp}
-    '';
-    skadi = lib.strings.escapeShellArg ''
-      ${sp}         * / __ | |/ /  /_\  |   \|_ _| *         ${sp}
-      ${sp}          *\__ \| ' <  / * \ ┼─|)  | | *          ${sp}
-      ${sp}         * |___/ _|\_\/_/ \_\|___/|___| *         ${sp}
-      ${sp}          * ━━━━━━━━━━━━━━━━━━━━━━━━━━ *          ${sp}
-    '';
-    hoddmimir = lib.strings.escapeShellArg ''
-      ${sp}| || |/ _ \|   \|   \|  \|/  |_ _||  \/  |_ _| _ \${sp}
-      ${sp}| __ | (_) | |) | |) | |\|/|  | | | |\/|  | |    /${sp}
-      ${sp}|_||_|\___/|___/|___/|_| | |_|___||_|  |_|___|_|_\${sp}
-      ${sp}            -------------┴-------------           ${sp}
-    '';
-    rime = lib.strings.escapeShellArg ''
-      ${sp}    .     :    |  _ \_ _|| \/ | __| ..  .    .    ${sp}
-      ${sp} . ..:  . .    | `  /| | |    | __|       :       ${sp}
-      ${sp}  :    .  :    |__|_\___||_||_|___|   : .   :     ${sp}
-      ${sp}   /  :/ .  /    /    /    /    /    /   :/    /  ${sp}
-      ${sp}--------------------------------------------------${sp}
-    '';
-  };
-  greetingEnding = lib.strings.escapeShellArg ''
-    NixOS ${config.system.nixos.version}
-  '';
-  greeting = greetingCommon + roleArt.${config.networking.hostName} + greetingEnding;
 
   cmdAndArgsArray = [
     "${lib.getExe pkgs.tuigreet}"
-    "--greeting ${greeting}"
     "--remember-session"
-    "--theme '${config.lab.greetd.theme}'"
+    "--theme ${lib.strings.escapeShellArg config.lab.greetd.theme}"
     "--time"
     "--time-format %R"
     "--user-menu"

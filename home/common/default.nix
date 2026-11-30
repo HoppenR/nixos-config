@@ -51,7 +51,6 @@
     fzf = {
       enable = true;
       enableZshIntegration = true;
-      changeDirWidgetCommand = "fd --type directory";
       colors = {
         "bg" = "#1a1b26";
         "bg+" = "#005f60";
@@ -62,8 +61,9 @@
         "pointer" = "#c6d0f5";
       };
       defaultCommand = "fd --type file";
-      fileWidgetCommand = "fd --type file";
-      historyWidgetOptions = [ "--border=rounded" ];
+      fileWidget.command = "fd --type file";
+      changeDirWidget.command = "fd --type directory";
+      historyWidget.options = [ "--border=rounded" ];
     };
     git = {
       enable = true;
@@ -140,12 +140,16 @@
           add-zsh-hook precmd vcs_info
         '')
         (lib.mkAfter /* zsh */ ''
+          PROMPT='[%n@%m %F{2}%4(c:…/:)%3c%f$vcs_info_msg_0_]%F{2}%(?.$.?)%f ';
+          RPROMPT='%(?..%F{1}%?%f)';
+
           setopt    AUTO_PUSHD
           setopt no_CASE_GLOB
           setopt    CHASE_LINKS
           setopt    EXTENDED_GLOB
           setopt    HIST_IGNORE_ALL_DUPS
           setopt    HIST_VERIFY
+          setopt    INTERACTIVE_COMMENTS
           setopt no_NO_MATCH
           setopt    MENU_COMPLETE
           setopt    PROMPT_SUBST
@@ -253,11 +257,6 @@
             zle .insert-last-word
           }
 
-          function _in_nix_shell() {
-            if (( ''${+IN_NIX_SHELL} )); then
-              echo "(nixshell:$IN_NIX_SHELL)"
-            fi
-          }
           function +vi-git-aheadbehind() {
             if ! git rev-parse --abbrev-ref @{u} >/dev/null 2>&1; then
               hook_com[misc]="[no-u]"
@@ -299,8 +298,6 @@
           "m:{a-z-}={A-Z_} r:|?=**" # then try fuzzy finding
         ];
         KEYTIMEOUT = 1;
-        PROMPT = "\\$(_in_nix_shell)[%n@%m %F{2}%4(c:…/:)%3c%f\\$vcs_info_msg_0_]%F{2}%(?.$.?)%f ";
-        RPROMPT = "%(?..%F{1}%?%f)";
         WORDCHARS = "*?[]~=&;!#$%^(){}<>";
         zle_highlight = [ "region:bg=14,fg=0" ];
       };
