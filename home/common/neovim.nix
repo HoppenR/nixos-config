@@ -24,7 +24,7 @@ in
           vim.api.nvim_set_hl(0, 'WinBar', { link = 'Normal' })
           vim.api.nvim_set_hl(0, 'WinBarNC', { fg = 'NvimLightGrey3', bg = 'none' })
           vim.api.nvim_set_hl(0, 'Normal', { bg = 'none' })
-          vim.api.nvim_set_hl(0, 'NormalFloat', { bg = 'NvimDarkGrey4', fg = 'NvimLightGrey3' }) 
+          vim.api.nvim_set_hl(0, 'NormalFloat', { bg = 'NvimDarkGrey3', fg = 'NvimLightGrey3' }) 
           vim.g.loaded_netrw = 1
           vim.g.loaded_netrwPlugin = 1
           vim.g.mapleader = ' '
