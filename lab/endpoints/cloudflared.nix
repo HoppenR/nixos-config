@@ -1,18 +1,38 @@
 {
   lib,
   config,
+  pkgs,
   ...
 }:
 let
-  enabledCloudflareEndpoints = lib.filterAttrs (_: v: v.cloudflare.enable) config.lab.endpoints.hosts;
+  cfg = config.lab.endpoints;
+  tunnel = config.networking.domain;
+  unit = "cloudflared-tunnel-${tunnel}";
+  ns = cfg.public.namespace;
+  # Generated here instead of by the module, which keys rules by hostname and
+  # sorts them: the ACME rule must come first and match every hostname.
+  configFile = pkgs.writeText "cloudflared.json" (
+    builtins.toJSON {
+      inherit tunnel;
+      credentials-file = "/run/credentials/${unit}.service/credentials.json";
+      ingress = [
+        # HTTP-01 over plain HTTP: works before caddy-public has a certificate
+        {
+          path = "^/\\.well-known/acme-challenge/";
+          service = "http://127.0.0.1:80";
+        }
+      ]
+      ++ map (hostname: {
+        inherit hostname;
+        service = "https://127.0.0.1:443";
+        originRequest.originServerName = hostname;
+      }) cfg.publicHostnames
+      ++ [ { service = "http_status:503"; } ];
+    }
+  );
 in
 {
-  options.lab.endpoints = {
-    cloudflared = {
-      enable = lib.mkEnableOption "Cloudflare tunnel generation for endpoints";
-    };
-  };
-  config = lib.mkIf config.lab.endpoints.cloudflared.enable {
+  config = lib.mkIf (cfg.enable && cfg.public.ingress == "cloudflare-tunnel") {
     sops = {
       secrets = {
         "cloudflare-account-tag".key = "cloudflare/account-tag";
@@ -32,13 +52,21 @@ in
     services.cloudflared = {
       enable = true;
       tunnels = {
-        "${config.networking.domain}" = {
+        ${tunnel} = {
           credentialsFile = config.sops.templates."cloudflare-tunnel-config".path;
-          ingress = lib.listToAttrs (
-            map (v: lib.nameValuePair v.hostname v.ingress) (lib.attrValues enabledCloudflareEndpoints)
-          );
           default = "http_status:503";
         };
+      };
+    };
+    systemd.services.${unit} = {
+      after = [
+        "caddy-public.service"
+        config.lab.namespaces.${ns}.setupUnit
+      ];
+      wants = [ "caddy-public.service" ];
+      requires = [ config.lab.namespaces.${ns}.setupUnit ];
+      serviceConfig = config.lab.namespaces.${ns}.serviceConfig // {
+        ExecStart = lib.mkForce "${config.services.cloudflared.package}/bin/cloudflared tunnel --config=${configFile} --no-autoupdate run";
       };
     };
   };

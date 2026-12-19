@@ -7,6 +7,8 @@
 }:
 let
   rel = relations.rcloneMounts;
+  ns = config.lab.namespaces.guest;
+  joplinPort = config.virtualisation.oci-containers.containers."joplin-server".environment.APP_PORT;
 in
 {
   options.lab.joplin = {
@@ -24,23 +26,35 @@ in
     })
     (lib.mkIf config.lab.joplin.enable {
       lab = {
-        endpoints.hosts = {
-          "joplin".caddy.extraConfig = "reverse_proxy 127.0.0.1:${
-            config.virtualisation.oci-containers.containers."joplin-server".environment.APP_PORT
-          }";
+        endpoints.sites."joplin" = {
+          exposure = "public";
+          caddyConfig = "reverse_proxy 127.0.0.1:${joplinPort}";
         };
         postfix = {
           enable = true;
+          namespaceClients.guest = [ config.users.users.joplin.name ];
         };
         postgres = {
           enable = true;
+          clients = [ "joplin" ];
         };
       };
-      sops.secrets = {
-        "sftp-joplin-ssh-key" = {
-          key = "sftp/joplin-ssh-key";
-          owner = config.users.users.joplin.name;
-          inherit (config.users.users.joplin) group;
+      sops = {
+        secrets = {
+          "sftp-joplin-ssh-key" = {
+            key = "sftp/joplin-ssh-key";
+            owner = config.users.users.joplin.name;
+            inherit (config.users.users.joplin) group;
+          };
+        };
+        templates = {
+          "joplin-env" = {
+            owner = config.users.users.joplin.name;
+            restartUnits = [ "podman-joplin-server.service" ];
+            content = ''
+              POSTGRES_PASSWORD=${config.sops.placeholder."postgresql-joplin-password"}
+            '';
+          };
         };
       };
       users.users.joplin = {
@@ -75,8 +89,19 @@ in
           "/replicated/apps/joplin/remote:/app/storage"
         ];
         pull = "newer";
+        environmentFiles = [ config.sops.templates."joplin-env".path ];
         extraOptions = [
-          "--network=pasta:--no-map-gw,--map-guest-addr,none,--interface,vlan-guest,--tcp-ports,${environment.APP_PORT},--tcp-ns,${toString config.lab.postfix.port}"
+          "--network=pasta:${
+            lib.concatStringsSep "," (
+              ns.pastaOptions
+              ++ [
+                "--tcp-ports"
+                "127.0.0.1/${environment.APP_PORT}"
+                "--tcp-ns"
+                (toString config.lab.postfix.port)
+              ]
+            )
+          }"
           "--storage-opt=overlay.mount_program=${pkgs.fuse-overlayfs}/bin/fuse-overlayfs"
           "--storage-opt=overlay.mountopt=nodev,metacopy=on"
           "--user=1001:1001"
@@ -116,13 +141,21 @@ in
 
       systemd.services = {
         "podman-joplin-server" = {
+          # podman and pasta in ns-guest: the container's only uplink is vlan-guest.
+          # Only the namespace, not ns.serviceConfig: rootless podman re-enters its
+          # pause process's mount namespace, so binds would apply inconsistently.
+          serviceConfig.NetworkNamespacePath = ns.serviceConfig.NetworkNamespacePath;
           after = [
             "rclone-joplin.service"
             "postgresql.service"
+            ns.setupUnit
+            ns.fromHost.smtp.socketUnit
           ];
           requires = [
             "rclone-joplin.service"
             "postgresql.service"
+            ns.setupUnit
+            ns.fromHost.smtp.socketUnit
           ];
           bindsTo = [
             "rclone-joplin.service"

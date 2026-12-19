@@ -23,10 +23,10 @@ in
         };
       }
       (lib.mkIf rel.isClient {
-        lab.endpoints.hosts = {
+        lab.endpoints.sites = {
           "proxmox" = {
-            cloudflare.enable = false;
-            caddy.extraConfig = ''
+            exposure = "internal";
+            caddyConfig = ''
               reverse_proxy https://[${net.ip6 net.mgmt rel.host}]:8006 https://${net.ip net.mgmt rel.host}:8006 {
                 lb_policy first
                 fail_duration 10s

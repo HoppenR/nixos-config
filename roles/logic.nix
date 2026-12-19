@@ -65,19 +65,30 @@ in
     openssh.enable = true;
     vaultwarden.enable = true;
     endpoints = {
-      caddy.enable = true;
-      cloudflared.enable = true;
-      hosts = {
-        "@".caddy.extraConfig = ''
-          root * /replicated/web
-          file_server browse
-        '';
-        # "ssh" = {
-        #   caddy.enable = false;
-        #   ingress = "ssh://127.0.0.1:${toString (builtins.head config.services.openssh.ports)}";
-        # };
-        "www".caddy.extraConfig = "redir https://${config.networking.domain}{uri}";
+      enable = true;
+      public = {
+        namespace = "guest";
+        listenOnVlan = true;
+        ingress = "cloudflare-tunnel";
       };
+      sites = {
+        "@" = {
+          exposure = "public";
+          caddyConfig = ''
+            root * /replicated/web
+            file_server browse
+          '';
+        };
+        "www" = {
+          exposure = "public";
+          caddyConfig = "redir https://${config.networking.domain}{uri}";
+        };
+      };
+    };
+    # guest-facing services; the root namespace only has vlan-mgmt
+    namespaces.guest = {
+      uplink = "direct";
+      parentDevice = "lan0";
     };
     greetd = {
       enable = true;
@@ -101,21 +112,11 @@ in
         };
         vlanConfig.Id = 10;
       };
-      "30-vlan-guest" = {
-        netdevConfig = {
-          Kind = "vlan";
-          Name = "vlan-guest";
-        };
-        vlanConfig.Id = 20;
-      };
     };
     networks = {
       "40-lan0" = {
         matchConfig.Name = "lan0";
-        vlan = [
-          "vlan-mgmt"
-          "vlan-guest"
-        ];
+        vlan = [ "vlan-mgmt" ];
         networkConfig = {
           DHCP = false;
           IPv6AcceptRA = false;
@@ -124,7 +125,6 @@ in
         };
       };
       "50-vlan-mgmt" = {
-        # TODO: add different namespaces for each vlan on this system
         matchConfig.Name = "vlan-mgmt";
         domains = [ config.networking.domain ];
         networkConfig = {
@@ -151,33 +151,6 @@ in
           }
           {
             Gateway = net.ip6 net.mgmt gateway;
-            GatewayOnLink = true;
-          }
-        ];
-      };
-      "50-vlan-guest" = {
-        matchConfig.Name = "vlan-guest";
-        networkConfig = {
-          Address = [
-            "${net.ip net.guest config.networking.hostName}/24"
-            "${net.ip6 net.guest config.networking.hostName}/64"
-          ];
-          DNS = [
-            (net.ip net.guest gateway)
-            (net.ip6 net.guest gateway)
-          ];
-          IPv4ReversePathFilter = "strict";
-          IPv6AcceptRA = false;
-          KeepConfiguration = "static";
-          MulticastDNS = true;
-        };
-        routes = [
-          {
-            Gateway = net.ip net.guest gateway;
-            GatewayOnLink = true;
-          }
-          {
-            Gateway = net.ip6 net.guest gateway;
             GatewayOnLink = true;
           }
         ];

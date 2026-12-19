@@ -32,26 +32,44 @@
     links = {
       "10-lan1" = {
         linkConfig.Name = "lan1";
-        matchConfig.MACAddress = "64:62:66:25:7e:bd";
+        matchConfig = {
+          MACAddress = "64:62:66:25:7e:bd";
+          Kind = "!*";
+        };
       };
       "10-lan2" = {
         linkConfig.Name = "lan2";
-        matchConfig.MACAddress = "64:62:66:25:7e:be";
+        matchConfig = {
+          MACAddress = "64:62:66:25:7e:be";
+          Kind = "!*";
+        };
       };
       "10-lan3" = {
         linkConfig.Name = "lan3";
-        matchConfig.MACAddress = "64:62:66:25:7e:bf";
+        matchConfig = {
+          MACAddress = "64:62:66:25:7e:bf";
+          Kind = "!*";
+        };
       };
       "10-wan0" = {
         linkConfig.Name = "wan0";
-        matchConfig.MACAddress = "64:62:66:25:7e:c0";
+        matchConfig = {
+          MACAddress = "64:62:66:25:7e:c0";
+          Kind = "!*";
+        };
       };
       "10-wlan-24" = {
-        matchConfig.MACAddress = "00:0a:52:0e:e4:14";
+        matchConfig = {
+          MACAddress = "00:0a:52:0e:e4:14";
+          Kind = "!*";
+        };
         linkConfig.Name = "wlan_24";
       };
       "10-wlan-5" = {
-        matchConfig.MACAddress = "00:0a:52:0e:e4:15";
+        matchConfig = {
+          MACAddress = "00:0a:52:0e:e4:15";
+          Kind = "!*";
+        };
         linkConfig.Name = "wlan_5";
       };
     };

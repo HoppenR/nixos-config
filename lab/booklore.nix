@@ -7,6 +7,8 @@
 }:
 let
   rel = relations.rcloneMounts;
+  ns = config.lab.namespaces.guest;
+  mysqlPort = config.services.mysql.settings.mysqld.port;
 in
 {
   options.lab.booklore = {
@@ -29,11 +31,24 @@ in
     })
     (lib.mkIf config.lab.booklore.enable {
       lab = {
-        endpoints.hosts = {
-          "booklore".caddy.extraConfig = "reverse_proxy 127.0.0.1:${toString config.lab.booklore.port}";
+        endpoints.sites."booklore" = {
+          exposure = "public";
+          caddyConfig = "reverse_proxy 127.0.0.1:${toString config.lab.booklore.port}";
         };
         mysql = {
           enable = true;
+        };
+        postfix = {
+          enable = true;
+          namespaceClients.guest = [ config.users.users.booklore.name ];
+        };
+        namespaces.guest = {
+          # TCP on purpose: the booklore user is 'booklore'@'127.0.0.1'
+          fromHost.mysql = {
+            port = mysqlPort;
+            target = "127.0.0.1:${toString mysqlPort}";
+            allowedUsers = [ config.users.users.booklore.name ];
+          };
         };
       };
 
@@ -95,7 +110,19 @@ in
         ];
         pull = "newer";
         extraOptions = [
-          "--network=pasta:--no-map-gw,--map-guest-addr,none,--interface,vlan-guest,--tcp-ports,${toString config.lab.booklore.port},--tcp-ns,${toString config.services.mysql.settings.mysqld.port},--tcp-ns,${toString config.lab.postfix.port}"
+          "--network=pasta:${
+            lib.concatStringsSep "," (
+              ns.pastaOptions
+              ++ [
+                "--tcp-ports"
+                "127.0.0.1/${toString config.lab.booklore.port}"
+                "--tcp-ns"
+                (toString mysqlPort)
+                "--tcp-ns"
+                (toString config.lab.postfix.port)
+              ]
+            )
+          }"
           "--storage-opt=overlay.mount_program=${pkgs.fuse-overlayfs}/bin/fuse-overlayfs"
           "--storage-opt=overlay.mountopt=nodev,metacopy=on"
           "--user=0:0"
@@ -106,7 +133,7 @@ in
         environment = {
           APP_CORS_ALLOWED_ORIGINS = "https://booklore.${config.networking.domain}";
           BOOKLORE_PORT = toString config.lab.booklore.port;
-          DATABASE_URL = "jdbc:mariadb://127.0.0.1:${toString config.services.mysql.settings.mysqld.port}/booklore";
+          DATABASE_URL = "jdbc:mariadb://127.0.0.1:${toString mysqlPort}/booklore";
           DATABASE_USERNAME = "booklore";
           SWAGGER_ENABLED = "false";
         };
@@ -138,13 +165,21 @@ in
           ];
         };
         "podman-booklore" = {
+          # see podman-joplin-server: only the namespace, not ns.serviceConfig
+          serviceConfig.NetworkNamespacePath = ns.serviceConfig.NetworkNamespacePath;
           after = [
             "rclone-booklore.service"
             "mysql.service"
+            ns.setupUnit
+            ns.fromHost.smtp.socketUnit
+            ns.fromHost.mysql.socketUnit
           ];
           requires = [
             "rclone-booklore.service"
             "mysql.service"
+            ns.setupUnit
+            ns.fromHost.smtp.socketUnit
+            ns.fromHost.mysql.socketUnit
           ];
           bindsTo = [
             "rclone-booklore.service"

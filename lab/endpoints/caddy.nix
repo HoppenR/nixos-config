@@ -6,79 +6,277 @@
   ...
 }:
 let
-  enabledCaddyEndpoints = lib.filterAttrs (_: v: v.caddy.enable) config.lab.endpoints.hosts;
-in
-{
-  options.lab.endpoints = {
-    caddy = {
-      enable = lib.mkEnableOption "Caddy generation for endpoints";
+  cfg = config.lab.endpoints;
+  hostName = config.networking.hostName;
+  package = pkgs.caddy.withPlugins {
+    plugins = [ "github.com/caddy-dns/cloudflare@v0.2.4" ];
+    hash = "sha256-rpvV/CHi6aqTqJbMtoSDuOUIENkhOdXwbOiXtOkJEmw=";
+  };
+  sitesOf = exposure: lib.filter (s: s.exposure == exposure) (lib.attrValues cfg.sites);
+  publicSites = sitesOf "public";
+  tunnel = cfg.public.ingress == "cloudflare-tunnel";
+
+  mgmtAddrs = "${net.ip net.mgmt hostName} ${net.ip6 net.mgmt hostName}";
+  publicNs = cfg.public.namespace;
+  publicAddrs = "127.0.0.1 ::1${lib.optionalString cfg.public.listenOnVlan " ${net.ip net.${publicNs} hostName} ${net.ip6 net.${publicNs} hostName}"}";
+  nsCfg = ns: config.lab.namespaces.${ns};
+  namespaceClients = lib.unique (lib.concatMap (s: s.namespaceClients) publicSites);
+
+  site =
+    { tls, bind }:
+    s: ''
+      ${s.hostname} {
+        ${bind s}
+        ${tls}
+        header {
+          Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+          defer
+        }
+        ${s.caddyConfig}
+      }
+    '';
+
+  instances = {
+    # ACME DNS-01: the Cloudflare token only lives here
+    internal = {
+      user = "caddy";
+      stateDir = "caddy";
+      namespace = null;
+      sites = sitesOf "internal";
+      environmentFile = config.sops.templates."caddy-internal-env".path;
+      wants = [ ];
+      global = ''
+        default_bind ${mgmtAddrs}
+        servers {
+          trusted_proxies static ${net.ip net.mgmt hostName}/32 ${net.ip6 net.mgmt hostName}/128
+          client_ip_headers X-Forwarded-For
+          strict_sni_host on
+        }
+      '';
+      extra = ''
+        (tls_dns) {
+          tls {
+            dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+            resolvers 1.1.1.1
+          }
+        }
+        :443, :80 {
+          abort
+        }
+        *.${config.networking.domain} {
+          import tls_dns
+          abort
+        }
+      '';
+      tls = "import tls_dns";
+      bind = _: "";
+    };
+    # ACME HTTP-01 (through the tunnel's path rule, or directly): no DNS credentials
+    public = {
+      user = "caddy-public";
+      stateDir = "caddy-public";
+      namespace = publicNs;
+      sites = publicSites;
+      environmentFile = null;
+      wants = map (ns: (nsCfg ns).setupUnit) namespaceClients;
+      global = ''
+        default_bind ${publicAddrs}
+        ${lib.optionalString tunnel ''
+          cert_issuer acme {
+            disable_tlsalpn_challenge
+          }
+        ''}
+        servers {
+          trusted_proxies static 127.0.0.1/32 ::1/128
+          client_ip_headers ${lib.optionalString tunnel "CF-Connecting-IP "}X-Forwarded-For
+          strict_sni_host on
+        }
+        ${lib.concatMapStrings (ns: ''
+          servers ${(nsCfg ns).nat.gateway}:443 {
+            trusted_proxies static ${(nsCfg ns).nat.address}/32
+            client_ip_headers X-Forwarded-For
+            strict_sni_host on
+          }
+        '') namespaceClients}
+      '';
+      extra = "";
+      tls = "";
+      bind =
+        s:
+        lib.optionalString (s.namespaceClients != [ ])
+          "bind ${publicAddrs} ${toString (map (ns: (nsCfg ns).nat.gateway) s.namespaceClients)}";
     };
   };
-  config = lib.mkIf config.lab.endpoints.caddy.enable {
+
+  adminSocket = name: "/run/caddy-${name}/admin.sock";
+
+  caddyfile =
+    name: inst:
+    let
+      raw = pkgs.writeText "Caddyfile-${name}" ''
+        {
+          admin unix/${adminSocket name}
+          ${inst.global}
+        }
+        ${inst.extra}
+        ${lib.concatMapStrings (site { inherit (inst) tls bind; }) inst.sites}
+      '';
+    in
+    # formatted, and adapted once at build time to catch syntax errors
+    pkgs.runCommand "Caddyfile-${name}" { nativeBuildInputs = [ package ]; } ''
+      cp --no-preserve=mode ${raw} Caddyfile
+      caddy fmt --overwrite Caddyfile
+      caddy adapt --config Caddyfile --adapter caddyfile > /dev/null
+      cp Caddyfile $out
+    '';
+
+  mkService =
+    name: inst:
+    let
+      configFile = caddyfile name inst;
+      runOptions = "--config ${configFile} --adapter caddyfile";
+      ns = inst.namespace;
+    in
+    lib.nameValuePair "caddy-${name}" {
+      description = "Caddy (${name})";
+      wantedBy = [ "multi-user.target" ];
+      after = [
+        "network-online.target"
+      ]
+      ++ lib.optional (ns != null) config.lab.namespaces.${ns}.setupUnit
+      ++ inst.wants;
+      wants = [ "network-online.target" ] ++ inst.wants;
+      requires = lib.optional (ns != null) config.lab.namespaces.${ns}.setupUnit;
+      startLimitIntervalSec = 14400;
+      startLimitBurst = 10;
+      reloadTriggers = [ configFile ];
+      serviceConfig = lib.optionalAttrs (ns != null) config.lab.namespaces.${ns}.serviceConfig // {
+        Type = "notify";
+        User = inst.user;
+        Group = inst.user;
+        ExecStart = "${lib.getExe package} run ${runOptions}";
+        ExecReload = "${lib.getExe package} reload ${runOptions} --address unix/${adminSocket name} --force";
+        # data in $HOME/.local/share/caddy (= /var/lib/<stateDir>)
+        StateDirectory = inst.stateDir;
+        StateDirectoryMode = "0700";
+        RuntimeDirectory = "caddy-${name}";
+        RuntimeDirectoryMode = "0700";
+        EnvironmentFile = lib.optional (inst.environmentFile != null) inst.environmentFile;
+        Restart = "on-failure";
+        RestartPreventExitStatus = 1;
+        RestartSec = "5s";
+        LimitNOFILE = 1048576;
+        AmbientCapabilities = [ "CAP_NET_BIND_SERVICE" ];
+        CapabilityBoundingSet = [ "CAP_NET_BIND_SERVICE" ];
+        NoNewPrivileges = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        PrivateTmp = true;
+        PrivateDevices = true;
+        ProtectKernelTunables = true;
+        ProtectKernelModules = true;
+        ProtectControlGroups = true;
+        RestrictSUIDSGID = true;
+        LockPersonality = true;
+        RestrictAddressFamilies = [
+          "AF_INET"
+          "AF_INET6"
+          "AF_UNIX"
+          "AF_NETLINK"
+        ];
+      };
+    };
+in
+{
+  config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = publicSites != [ ] || cfg.public.ingress != null -> publicNs != null;
+        message = "lab.endpoints: public sites and public.ingress need public.namespace";
+      }
+      {
+        assertion = cfg.public.listenOnVlan -> publicNs != null && (nsCfg publicNs).uplink == "direct";
+        message = "lab.endpoints.public.listenOnVlan needs a direct public.namespace";
+      }
+    ]
+    ++ lib.concatMap (
+      s:
+      map (ns: {
+        assertion =
+          s.exposure == "public"
+          && config.lab.namespaces ? ${ns}
+          && (nsCfg ns).enable
+          && (nsCfg ns).uplink == "nat"
+          && (nsCfg ns).nat.via == publicNs;
+        message = "${s.hostname}: namespaceClients needs a public site, and \"${ns}\" a nat namespace via public.namespace (${toString publicNs})";
+      }) s.namespaceClients
+    ) (lib.attrValues cfg.sites);
+
     networking.firewall.interfaces."vlan-mgmt".allowedTCPPorts = [
       80
       443
     ];
+    lab.namespaces = lib.mkMerge (
+      [
+        (lib.mkIf (publicNs != null) {
+          ${publicNs}.firewall.extraInputRules = lib.mkMerge [
+            (lib.mkIf cfg.public.listenOnVlan ''
+              iifname "vlan-${publicNs}" tcp dport { 80, 443 } accept
+              iifname "vlan-${publicNs}" udp dport 443 accept
+            '')
+            (lib.concatMapStrings (ns: ''
+              iifname "nat-${ns}" ip daddr ${(nsCfg ns).nat.gateway} tcp dport 443 accept
+            '') namespaceClients)
+          ];
+        })
+      ]
+      ++ map (
+        s:
+        lib.genAttrs s.namespaceClients (ns: {
+          extraHosts = "${(nsCfg ns).nat.gateway} ${s.hostname}";
+        })
+      ) publicSites
+    );
+    # QUIC buffer sizes, as the nixpkgs caddy module sets them
+    boot.kernel.sysctl = {
+      "net.core.rmem_max" = lib.mkDefault 2500000;
+      "net.core.wmem_max" = lib.mkDefault 2500000;
+    };
+
     sops = {
       secrets = {
         "cloudflare-api-token".key = "cloudflare/api-token";
       };
-      templates = {
-        "caddy-dns-config" = {
-          owner = config.users.users.caddy.name;
-          inherit (config.users.users.caddy) group;
-          content = ''
-            tls {
-              dns cloudflare ${config.sops.placeholder.cloudflare-api-token}
-              resolvers 1.1.1.1
-            }
-          '';
+      templates."caddy-internal-env" = {
+        content = ''
+          CLOUDFLARE_API_TOKEN=${config.sops.placeholder.cloudflare-api-token}
+        '';
+        restartUnits = [ "caddy-internal.service" ];
+      };
+    };
+
+    users = {
+      users = {
+        # the nixpkgs module's uid/home: /var/lib/caddy holds its certificates
+        caddy = {
+          isSystemUser = true;
+          group = "caddy";
+          uid = config.ids.uids.caddy;
+          home = "/var/lib/caddy";
+        };
+        caddy-public = {
+          isSystemUser = true;
+          group = "caddy-public";
+          home = "/var/lib/caddy-public";
         };
       };
-    };
-    services.caddy = {
-      enable = true;
-      package = pkgs.caddy.withPlugins {
-        plugins = [ "github.com/caddy-dns/cloudflare@v0.2.4" ];
-        hash = "sha256-rpvV/CHi6aqTqJbMtoSDuOUIENkhOdXwbOiXtOkJEmw=";
+      groups = {
+        caddy.gid = config.ids.gids.caddy;
+        caddy-public = { };
+        ${cfg.public.backendGroup}.members = [ instances.public.user ];
       };
-      globalConfig =
-        let
-          trustedProxies = [
-            "127.0.0.1"
-            "::1"
-            (net.ip net.mgmt config.networking.hostName)
-            (net.ip6 net.mgmt config.networking.hostName)
-          ];
-        in
-        ''
-          servers {
-            trusted_proxies static ${lib.concatStringsSep " " trustedProxies}
-            client_ip_headers CF-Connecting-IP X-Forwarded-For
-            strict_sni_host on
-          }
-        '';
-      extraConfig = ''
-        :443, :80 {
-          abort
-        }
-      '';
-      virtualHosts = lib.listToAttrs (
-        map (
-          v:
-          lib.nameValuePair v.hostname {
-            extraConfig = ''
-              import ${config.sops.templates."caddy-dns-config".path}
-              bind ${net.ip net.mgmt config.networking.hostName} ${net.ip6 net.mgmt config.networking.hostName} ${lib.optionalString v.cloudflare.enable "127.0.0.1 ::1"}
-              header {
-                Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
-                defer
-              }
-              ${v.caddy.extraConfig}
-            '';
-          }
-        ) (lib.attrValues enabledCaddyEndpoints)
-      );
     };
+
+    systemd.services = lib.mapAttrs' mkService instances;
   };
 }

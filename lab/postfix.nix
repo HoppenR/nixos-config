@@ -11,9 +11,27 @@
       default = 25;
       readOnly = true;
     };
+    namespaceClients = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.listOf lib.types.str);
+      default = { };
+      example = {
+        guest = [ "joplin" ];
+      };
+      description = ''
+        Users in lab.namespaces.<name> that may send mail: they get the
+        fromHost.smtp bridge to postfix on 127.0.0.1:<port> there.
+      '';
+    };
   };
 
   config = lib.mkIf config.lab.postfix.enable {
+    lab.namespaces = lib.mapAttrs (_: users: {
+      fromHost.smtp = {
+        inherit (config.lab.postfix) port;
+        target = "127.0.0.1:${toString config.lab.postfix.port}";
+        allowedUsers = users;
+      };
+    }) config.lab.postfix.namespaceClients;
     sops = {
       secrets = {
         "postfix-token".key = "postfix/token";

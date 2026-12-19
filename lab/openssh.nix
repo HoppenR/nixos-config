@@ -42,6 +42,14 @@
           };
         };
       }
+      (lib.mkIf (!config.lab.openssh.namespace) {
+        # the listen addresses must exist and be past IPv6 DAD (bind fails on
+        # tentative addresses); networkd's "configured" state guarantees both
+        systemd.services.sshd = {
+          wants = [ "network-online.target" ];
+          after = [ "network-online.target" ];
+        };
+      })
       (lib.mkIf config.lab.openssh.namespace {
         lab.namespaces = {
           mgmt.firewall.tcp = [ 22 ];

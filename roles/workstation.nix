@@ -267,8 +267,7 @@ in
           IPv6AcceptRA = false;
           KeepConfiguration = "static";
           MulticastDNS = false;
-          # TODO: this shouldn't be needed...
-          DNSDefaultRoute = true;
+          DNSDefaultRoute = false;
         };
         routes = [
           {
@@ -276,17 +275,7 @@ in
             Metric = 20;
           }
           {
-            Gateway = net.ip net.guest gateway;
-            GatewayOnLink = true;
-            Metric = 20;
-          }
-          {
             Destination = "${net.ip6 net.guest gateway}/128";
-            Metric = 20;
-          }
-          {
-            Gateway = net.ip6 net.guest gateway;
-            GatewayOnLink = true;
             Metric = 20;
           }
         ];

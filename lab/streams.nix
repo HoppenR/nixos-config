@@ -58,10 +58,17 @@ in
         };
       })
       (lib.mkIf rel.isHost {
-        lab.endpoints.hosts = {
-          "streams".caddy.extraConfig = ''
-            reverse_proxy 127.0.0.1:${toString config.services.streamserver.port}
-          '';
+        lab.endpoints.sites."streams" = {
+          exposure = "public";
+          caddyConfig = "reverse_proxy unix/${config.services.streamserver.socket.path}";
+        };
+        # internet via NAT through ns-guest, nothing else reachable
+        lab.namespaces.streams = {
+          uplink = "nat";
+          nat = {
+            via = "guest";
+            id = 1;
+          };
         };
         sops = {
           secrets = {
@@ -81,12 +88,18 @@ in
         };
         services.streamserver = {
           enable = true;
-          port = 8181;
+          socket = {
+            enable = true;
+            group = config.lab.endpoints.public.backendGroup;
+          };
           domain = config.networking.domain;
           environmentFile = config.sops.templates."streamserver-env".path;
         };
         systemd.services = {
           streamserver = {
+            after = [ config.lab.namespaces.streams.setupUnit ];
+            requires = [ config.lab.namespaces.streams.setupUnit ];
+            serviceConfig = config.lab.namespaces.streams.serviceConfig;
             restartTriggers = [
               config.sops.templates."streamserver-env".path
             ];

@@ -26,7 +26,10 @@
   };
   systemd.network = {
     links."20-lan0" = {
-      matchConfig.MACAddress = "bc:24:11:14:eb:fb";
+      matchConfig = {
+        MACAddress = "bc:24:11:14:eb:fb";
+        Kind = "!*";
+      };
       linkConfig.Name = "lan0";
     };
   };

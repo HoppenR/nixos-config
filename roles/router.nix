@@ -105,6 +105,7 @@ in
     namespaces = {
       mgmt = {
         enable = true;
+        parentDevice = "br-lan";
         gatewayMac = "5a:6f:79:3a:33:1a";
         search = true;
         extraHosts = lib.concatMapStrings (hostName: ''
@@ -117,6 +118,7 @@ in
       };
       guest = {
         enable = true;
+        parentDevice = "br-lan";
         gatewayMac = "8e:9d:a2:87:aa:76";
         firewall.extraForwardRules = ''
           iifname "vlan-guest" oifname "veth-guest" accept
@@ -187,24 +189,8 @@ in
         };
         vrfConfig.Table = 100;
       };
-      "10-veth-mgmt" = {
-        netdevConfig = {
-          Kind = "veth";
-          Name = "veth-mgmt";
-        };
-        peerConfig = {
-          Name = "veth-tr-mgmt";
-        };
-      };
-      "10-veth-guest" = {
-        netdevConfig = {
-          Kind = "veth";
-          Name = "veth-guest";
-        };
-        peerConfig = {
-          Name = "veth-tr-guest";
-        };
-      };
+      # vlan-{mgmt,guest} and veth-{mgmt,guest}/veth-tr-*: created by lab.namespaces;
+      # networkd only configures veth-tr-*
       "20-br-lan" = {
         netdevConfig = {
           Kind = "bridge";
@@ -219,20 +205,6 @@ in
           VLANFiltering = true;
           DefaultPVID = "none";
         };
-      };
-      "20-vlan-mgmt" = {
-        netdevConfig = {
-          Kind = "vlan";
-          Name = "vlan-mgmt";
-        };
-        vlanConfig.Id = 10;
-      };
-      "20-vlan-guest" = {
-        netdevConfig = {
-          Kind = "vlan";
-          Name = "vlan-guest";
-        };
-        vlanConfig.Id = 20;
       };
       "20-vlan-iot" = {
         netdevConfig = {
@@ -293,14 +265,6 @@ in
           }
         ];
       };
-      "25-veth-mgmt" = {
-        matchConfig.Name = "veth-mgmt";
-        linkConfig.Unmanaged = true;
-      };
-      "25-veth-guest" = {
-        matchConfig.Name = "veth-guest";
-        linkConfig.Unmanaged = true;
-      };
       "30-br-lan-server" = {
         matchConfig.Name = "br-lan";
         networkConfig = {
@@ -309,11 +273,8 @@ in
           KeepConfiguration = "static";
           LinkLocalAddressing = false;
         };
-        vlan = [
-          "vlan-mgmt"
-          "vlan-guest"
-          "vlan-iot"
-        ];
+        # mgmt/guest VLANs are created by lab.namespaces (iot's is disabled)
+        vlan = [ "vlan-iot" ];
         bridgeVLANs = [
           { VLAN = 10; }
           { VLAN = 20; }
@@ -352,14 +313,6 @@ in
         networkConfig = {
           Bridge = "br-lan";
         };
-      };
-      "40-vlan-mgmt-server" = {
-        matchConfig.Name = "vlan-mgmt";
-        linkConfig.Unmanaged = true;
-      };
-      "40-vlan-guest-server" = {
-        matchConfig.Name = "vlan-guest";
-        linkConfig.Unmanaged = true;
       };
       "40-vlan-iot-server" = {
         matchConfig.Name = "vlan-iot";

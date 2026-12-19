@@ -3,7 +3,6 @@
   config,
   pkgs,
   relations,
-  net,
   ...
 }:
 let
@@ -14,6 +13,47 @@ let
   # Password is "nextcloud/adminpass" in ../secrets/secrets.yaml
 
   rel = relations.rcloneMounts;
+  ns = config.lab.namespaces.nextcloud;
+  # everything that runs Nextcloud code (or serves it) runs in ns-nextcloud
+  nsUnits = [
+    "phpfpm-nextcloud"
+    "nextcloud-setup"
+    "nextcloud-cron"
+    "nextcloud-update-db"
+    "nextcloud-notify_push"
+    "nextcloud-notify_push_setup"
+  ];
+  nsSockets = lib.mapAttrsToList (_: s: s.socketUnit) ns.fromHost;
+  # occ in ns-nextcloud with the units' credentials.
+  occNs =
+    let
+      serviceConfig = ns.serviceConfig // {
+        inherit (config.systemd.services.nextcloud-cron.serviceConfig) LoadCredential;
+      };
+      properties = lib.concatLists (
+        lib.mapAttrsToList (k: v: map (x: "--property=${k}=${toString x}") (lib.toList v)) serviceConfig
+      );
+    in
+    pkgs.writeShellApplication {
+      name = "nextcloud-occ-ns";
+      text = ''
+        exec ${lib.getExe' config.systemd.package "systemd-run"} \
+          ${lib.escapeShellArgs properties} \
+          --property=After=${ns.setupUnit} \
+          --property=Requires=${ns.setupUnit} \
+          --uid=nextcloud \
+          --working-directory=/ \
+          --pty \
+          --pipe \
+          --wait \
+          --collect \
+          --service-type=exec \
+          --setenv OC_PASS \
+          --setenv NC_PASS \
+          --quiet \
+          -- ${lib.getExe config.services.nextcloud.occ} "$@"
+      '';
+    };
 in
 {
   options.lab.nextcloud = {
@@ -41,8 +81,26 @@ in
     })
     (lib.mkIf config.lab.nextcloud.enable {
       lab = {
-        endpoints.hosts = {
-          "cloud".caddy.extraConfig = ''
+        postgres = {
+          enable = true;
+          clients = [ "nextcloud" ];
+        };
+        postfix = {
+          enable = true;
+          namespaceClients.nextcloud = [ config.users.users.nextcloud.name ];
+        };
+        # NAT through ns-guest: push proxy, calendar subscriptions, federation
+        namespaces.nextcloud = {
+          uplink = "nat";
+          nat = {
+            via = "guest";
+            id = 2;
+          };
+        };
+        endpoints.sites."cloud" = {
+          exposure = "public";
+          namespaceClients = [ "nextcloud" ];
+          caddyConfig = ''
             root ${config.services.nginx.virtualHosts."cloud.${config.networking.domain}".root}
             file_server
             encode zstd gzip
@@ -111,52 +169,63 @@ in
           };
         };
         groups.nextcloud = {
-          members = lib.mkForce [
-            config.users.users.nextcloud.name
-            # for access to config.services.nextcloud.notify_push.socketPath
-            config.users.users.caddy.name
-          ];
+          # reads config.php and the data dir; caddy-public reaches the sockets via
+          # lab.endpoints.public.backendGroup
+          members = [ config.users.users.nextcloud.name ];
           gid = 987;
         };
       };
 
-      systemd.services = {
-        "caddy" = {
-          after = [ "nextcloud-notify_push.service" ];
-          wants = [ "nextcloud-notify_push.service" ];
-          serviceConfig = {
-            ReadWritePaths = [ config.services.nextcloud.notify_push.socketPath ];
+      systemd.services = lib.mkMerge [
+        {
+          "nextcloud-notify_push" = {
+            after = [ "postgresql.target" ];
+            requires = [ "postgresql.target" ];
+            # notify_push creates its socket 0660 with its primary group: make that
+            # the caddy upstream group, keep nextcloud for reading config.php
+            serviceConfig = {
+              Group = lib.mkForce config.lab.endpoints.public.backendGroup;
+              SupplementaryGroups = [ "nextcloud" ];
+            };
           };
-        };
-        "redis-nextcloud" = {
-          after = [ "rclone-nextcloud.service" ];
-          requires = [ "rclone-nextcloud.service" ];
-          bindsTo = [ "rclone-nextcloud.service" ];
-        };
-        "nextcloud-setup" = {
-          after = [
-            "rclone-nextcloud.service"
-            "redis-nextcloud.service"
-          ];
-          requires = [
-            "rclone-nextcloud.service"
-            "redis-nextcloud.service"
-          ];
-          bindsTo = [ "rclone-nextcloud.service" ];
-        };
-        "phpfpm-nextcloud" = {
-          after = [
-            "rclone-nextcloud.service"
-            "redis-nextcloud.service"
-            "nextcloud-setup.service"
-          ];
-          requires = [
-            "rclone-nextcloud.service"
-            "nextcloud-setup.service"
-          ];
-          bindsTo = [ "rclone-nextcloud.service" ];
-        };
-      };
+          "redis-nextcloud" = {
+            after = [ "rclone-nextcloud.service" ];
+            requires = [ "rclone-nextcloud.service" ];
+            bindsTo = [ "rclone-nextcloud.service" ];
+          };
+          "nextcloud-setup" = {
+            after = [
+              "rclone-nextcloud.service"
+              "redis-nextcloud.service"
+              "postgresql.target"
+            ];
+            requires = [
+              "rclone-nextcloud.service"
+              "redis-nextcloud.service"
+              "postgresql.target"
+            ];
+            bindsTo = [ "rclone-nextcloud.service" ];
+          };
+          "phpfpm-nextcloud" = {
+            after = [
+              "rclone-nextcloud.service"
+              "redis-nextcloud.service"
+              "nextcloud-setup.service"
+            ];
+            requires = [
+              "rclone-nextcloud.service"
+              "nextcloud-setup.service"
+            ];
+            bindsTo = [ "rclone-nextcloud.service" ];
+          };
+        }
+        (lib.genAttrs nsUnits (_: {
+          after = [ ns.setupUnit ] ++ nsSockets;
+          requires = [ ns.setupUnit ] ++ nsSockets;
+          serviceConfig = ns.serviceConfig;
+        }))
+      ];
+      environment.systemPackages = [ occNs ];
 
       services = {
         nextcloud = {
@@ -177,7 +246,6 @@ in
           extraApps = {
             inherit (config.services.nextcloud.package.packages.apps)
               calendar
-              # notify_push
               ;
           };
           notify_push.enable = true;
@@ -199,28 +267,46 @@ in
               port = 0;
             };
             trashbin_retention_obligation = "auto, 1";
+            # peers that forward a client IP: cloudflared (loopback), ns-nextcloud
+            # (own-URL calls)
             trusted_proxies = [
               "127.0.0.1"
               "::1"
-              (net.ip net.mgmt config.networking.hostName)
-              (net.ip6 net.mgmt config.networking.hostName)
+              ns.nat.address
             ];
           };
           config = {
             dbtype = "pgsql";
             dbuser = "nextcloud";
+            dbhost = "/run/postgresql";
+            dbpassFile = config.sops.secrets."postgresql-nextcloud-password".path;
           };
-          database.createLocally = true;
+          # forbids dbpassFile; db, role and ordering are declared below
+          database.createLocally = false;
+          # The module builds "postgresql://user:pass/db?host=/socket" (no '@')
+          # for socket+password. A percent-encoded host avoids that branch;
+          # sqlx treats a decoded host starting with '/' as the socket dir.
+          notify_push.dbhost = "%2Frun%2Fpostgresql";
         };
         phpfpm = {
           pools.nextcloud.settings = {
             catch_workers_output = "yes";
-            "listen.owner" = config.users.users.caddy.name;
-            "listen.group" = config.users.groups.caddy.name;
+            "listen.owner" = config.users.users.nextcloud.name;
+            "listen.group" = config.lab.endpoints.public.backendGroup;
+            "listen.mode" = "0660";
           };
         };
         redis.servers = {
           nextcloud.enable = true;
+        };
+        postgresql = {
+          ensureDatabases = [ "nextcloud" ];
+          ensureUsers = [
+            {
+              name = "nextcloud";
+              ensureDBOwnership = true;
+            }
+          ];
         };
       };
     })

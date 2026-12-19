@@ -10,6 +10,11 @@ let
       clients = lib.singleton "skadi";
       host = "bifrost";
     };
+    endpoints = {
+      enabled = true;
+      clients = [ "skadi" ];
+      host = "bifrost";
+    };
     proxmox = {
       enabled = true;
       clients = [ "skadi" ];

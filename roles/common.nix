@@ -33,6 +33,7 @@ let
         base = topology.${host.topology}.ip6Base;
       in
       "${base}:${toString vlan}::${toString host.id}";
+    gatewayFor = hostName: topology.${inventory.${hostName}.topology}.gateway;
   };
 in
 {
@@ -218,7 +219,6 @@ in
       settings.Resolve = {
         LLMNR = false;
         MulticastDNS = true;
-        NDots = 1;
       };
     };
     udev = {

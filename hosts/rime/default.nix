@@ -46,15 +46,24 @@ _: {
       links = {
         "20-dock-lan" = {
           linkConfig.Name = "dock-lan";
-          matchConfig.MACAddress = "84:ba:59:74:c0:bc";
+          matchConfig = {
+            MACAddress = "84:ba:59:74:c0:bc";
+            Kind = "!*";
+          };
         };
         "20-laptop-lan" = {
           linkConfig.Name = "laptop-lan";
-          matchConfig.MACAddress = "74:5d:22:39:03:cf";
+          matchConfig = {
+            MACAddress = "74:5d:22:39:03:cf";
+            Kind = "!*";
+          };
         };
         "20-laptop-wifi" = {
           linkConfig.Name = "laptop-wifi";
-          matchConfig.MACAddress = "04:7b:cb:c1:96:22";
+          matchConfig = {
+            MACAddress = "04:7b:cb:c1:96:22";
+            Kind = "!*";
+          };
         };
       };
     };

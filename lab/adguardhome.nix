@@ -1,7 +1,7 @@
 {
-  inputs,
   lib,
   config,
+  pkgs,
   relations,
   inventory,
   topology,
@@ -13,7 +13,10 @@ let
   machine = inventory.${config.networking.hostName};
   top = topology.${machine.topology};
   client = lib.head rel.clients;
-  endpoints = inputs.self.nixosConfigurations.${client}.config.lab.endpoints.hosts;
+  # substituted at service start, so the hash never enters the nix store
+  adminPasswordHashPlaceholder = "@ADMIN_PASSWORD_HASH@";
+  # public; the key is in sops (adguardhome/key)
+  certificate = ../keys/adguardhome-certificate.crt;
 in
 {
   config = lib.mkIf rel.isActive (
@@ -22,23 +25,16 @@ in
         assertions = [
           { assertion = builtins.length rel.clients == 1; }
         ];
-        sops.secrets = {
-          "adguardhome-certificate" = {
-            key = "adguardhome/certificate";
-            owner = lib.mkIf rel.isClient "caddy";
-            group = lib.mkIf rel.isClient "caddy";
-          };
-        };
       }
       (lib.mkIf rel.isClient {
-        lab.endpoints.hosts = {
+        lab.endpoints.sites = {
           "adguardhome" = {
-            cloudflare.enable = false;
-            caddy.extraConfig = ''
+            exposure = "internal";
+            caddyConfig = ''
               reverse_proxy https://[${net.ip6 net.mgmt rel.host}]:443 {
                 transport http {
                   tls_server_name adguardhome.${config.networking.domain}
-                  tls_trusted_ca_certs ${config.sops.secrets."adguardhome-certificate".path}
+                  tls_trusted_ca_certs ${certificate}
                 }
               }
             '';
@@ -63,6 +59,10 @@ in
         };
         sops.secrets = {
           "adguardhome-key".key = "adguardhome/key";
+          "adguardhome-admin-password-hash" = {
+            key = "adguardhome/admin-password-hash";
+            restartUnits = [ "adguardhome.service" ];
+          };
         };
         systemd.services = {
           adguardhome = {
@@ -75,25 +75,33 @@ in
               ];
               NetworkNamespacePath = "/run/netns/ns-mgmt";
               LoadCredential = [
-                "cert:${config.sops.secrets."adguardhome-certificate".path}"
+                "cert:${certificate}"
                 "key:${config.sops.secrets."adguardhome-key".path}"
+                "admin-password-hash:${config.sops.secrets."adguardhome-admin-password-hash".path}"
               ];
             };
+            # runs after the module copies the generated config into the state dir
+            preStart = lib.mkAfter ''
+              ${lib.getExe pkgs.replace-secret} \
+                '${adminPasswordHashPlaceholder}' \
+                "$CREDENTIALS_DIRECTORY/admin-password-hash" \
+                "$STATE_DIRECTORY/AdGuardHome.yaml"
+            '';
           };
         };
         services.adguardhome = {
           enable = true;
-          port = 0; # golang: any free available port
           mutableSettings = false;
           openFirewall = false;
-          host = "[${net.ip6 net.mgmt config.networking.hostName}]";
           settings = {
             auth_attempts = 5;
             block_auth_min = 15;
+            # plain-HTTP UI on a random port: it's used via tls.port_https
+            http.address = "[${net.ip6 net.mgmt config.networking.hostName}]:0";
             users = [
               {
                 name = "admin";
-                password = "$2b$05$/XS4VgbMhE6PUWQhoa7JPuXenSCDKZrLFX0twny4.bCXYoGduN63W";
+                password = adminPasswordHashPlaceholder;
               }
             ];
             dhcp = {
@@ -147,6 +155,13 @@ in
                 "quic://dns.quad9.net"
                 "https://dns.quad9.net/dns-query"
               ];
+              # first answer wins: one stalled upstream mustn't hold queries until
+              # the timeout
+              upstream_mode = "parallel";
+              upstream_timeout = "3s";
+              # the default (20 q/s per /24) silently drops the whole LAN's page-load
+              # bursts; only allowed_clients can query anyway
+              ratelimit = 0;
             };
             filtering = {
               rewrites =
@@ -172,21 +187,7 @@ in
                     answer = net.ip6 net.mgmt config.networking.hostName;
                     enabled = true;
                   }
-                ]
-                ++ (lib.flatten (
-                  lib.mapAttrsToList (_: info: [
-                    {
-                      domain = info.hostname;
-                      answer = net.ip net.mgmt client;
-                      enabled = true;
-                    }
-                    {
-                      domain = info.hostname;
-                      answer = net.ip6 net.mgmt client;
-                      enabled = true;
-                    }
-                  ]) endpoints
-                ));
+                ];
             };
             tls = {
               enabled = true;
