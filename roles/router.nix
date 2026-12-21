@@ -125,8 +125,14 @@ in
         '';
       };
       iot = {
-        enable = false;
+        enable = true;
+        parentDevice = "br-lan";
+        gatewayMac = "3e:1c:5a:9d:40:7b";
       };
+    };
+    iot = {
+      enable = true;
+      controllers = [ "skadi" ];
     };
     openssh = {
       enable = true;
@@ -175,13 +181,6 @@ in
 
   systemd.network = {
     netdevs = {
-      "10-vrf-iot" = {
-        netdevConfig = {
-          Kind = "vrf";
-          Name = "vrf-iot";
-        };
-        vrfConfig.Table = 30;
-      };
       "10-vrf-transit" = {
         netdevConfig = {
           Kind = "vrf";
@@ -189,7 +188,7 @@ in
         };
         vrfConfig.Table = 100;
       };
-      # vlan-{mgmt,guest} and veth-{mgmt,guest}/veth-tr-*: created by lab.namespaces;
+      # vlan-<ns> and veth-<ns>/veth-tr-<ns>: created by lab.namespaces;
       # networkd only configures veth-tr-*
       "20-br-lan" = {
         netdevConfig = {
@@ -205,13 +204,6 @@ in
           VLANFiltering = true;
           DefaultPVID = "none";
         };
-      };
-      "20-vlan-iot" = {
-        netdevConfig = {
-          Kind = "vlan";
-          Name = "vlan-iot";
-        };
-        vlanConfig.Id = 30;
       };
     };
     networks = {
@@ -265,6 +257,27 @@ in
           }
         ];
       };
+      "25-veth-tr-iot" = {
+        matchConfig.Name = "veth-tr-iot";
+        networkConfig = {
+          Address = "172.26.30.1/30";
+          VRF = "vrf-transit";
+          IPv4Forwarding = true;
+        };
+        linkConfig = {
+          MACAddress = config.lab.namespaces.iot.gatewayMac;
+          RequiredForOnline = false;
+        };
+        routes = [
+          {
+            Destination = "172.26.30.2/32";
+          }
+          {
+            Destination = net.subnet net.iot top;
+            Gateway = "172.26.30.2";
+          }
+        ];
+      };
       "30-br-lan-server" = {
         matchConfig.Name = "br-lan";
         networkConfig = {
@@ -273,8 +286,6 @@ in
           KeepConfiguration = "static";
           LinkLocalAddressing = false;
         };
-        # mgmt/guest VLANs are created by lab.namespaces (iot's is disabled)
-        vlan = [ "vlan-iot" ];
         bridgeVLANs = [
           { VLAN = 10; }
           { VLAN = 20; }
@@ -314,9 +325,17 @@ in
           Bridge = "br-lan";
         };
       };
-      "40-vlan-iot-server" = {
-        matchConfig.Name = "vlan-iot";
-        linkConfig.Unmanaged = true;
+      "35-br-lan-wifi-iot" = {
+        matchConfig.Name = "wlan_24_iot";
+        bridgeVLANs = [
+          {
+            PVID = 30;
+            EgressUntagged = 30;
+          }
+        ];
+        networkConfig = {
+          Bridge = "br-lan";
+        };
       };
       "40-wan" = {
         matchConfig.Name = "wan0";

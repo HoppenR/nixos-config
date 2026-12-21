@@ -60,6 +60,8 @@ in
 
   lab = {
     booklore.enable = true;
+    esphome.enable = true;
+    homeAssistant.enable = true;
     joplin.enable = true;
     nextcloud.enable = true;
     openssh.enable = true;

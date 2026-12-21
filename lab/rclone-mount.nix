@@ -8,14 +8,13 @@
 }:
 let
   rel = relations.rcloneMounts;
-  # NOTE: filesystem expectations
-  # Expects on mountHost:   /replicated/apps/ | {name}/{mountpoint} owned by {name}
-  # Expects on mountClient: /srv/sftp/apps/{name} | /files owned by sftp-{name}
-  # (^auto)
+  # Expects on the client: /replicated/apps/{name}/{mountpoint} owned by {user}
+  # On the host, /srv/sftp/apps/{name}/files is created (owned by sftpuser-{name})
 
   mkRcloneMount =
     {
       name,
+      user ? name,
       group ? name,
       allowOther,
       mountpoint,
@@ -43,7 +42,7 @@ let
               "--vfs-cache-max-size=4Gi"
               "--vfs-write-back=5m"
               "--cache-dir=%C/rclone-${name}"
-              "--uid=${toString config.users.users.${name}.uid}"
+              "--uid=${toString config.users.users.${user}.uid}"
               "--gid=${toString config.users.groups.${group}.gid}"
               "--dir-cache-time=48h"
               "--attr-timeout=48h"
@@ -52,9 +51,9 @@ let
             ++ lib.optionals allowOther [ "--allow-other" ];
           in
           "${lib.getExe pkgs.rclone} mount ${lib.escapeShellArgs args}";
-        ExecStop = "${pkgs.fuse}/bin/fusermount3 -u -z /replicated/apps/${name}/remote";
+        ExecStop = "${pkgs.fuse}/bin/fusermount3 -u -z /replicated/apps/${name}/${mountpoint}";
         Restart = "on-failure";
-        User = name;
+        User = user;
         Group = group;
       };
     };
@@ -95,6 +94,11 @@ in
                 type = lib.types.bool;
                 default = false;
                 description = "whether to allow other users or namespaces access to the mount";
+              };
+              user = lib.mkOption {
+                type = lib.types.str;
+                default = name;
+                description = "the user that owns the mount and runs rclone.";
               };
               group = lib.mkOption {
                 type = lib.types.str;

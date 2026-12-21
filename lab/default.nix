@@ -3,6 +3,7 @@
   imports = [
     # Common
     ./greetd.nix
+    ./home-assistant.nix
     ./openssh.nix
     # Relations
     ./relations.nix
@@ -16,8 +17,10 @@
     ./booklore.nix
     ./chrony.nix
     ./dnsmasq.nix
+    ./esphome.nix
     ./endpoints
     ./hostapd.nix
+    ./iot.nix
     ./joplin.nix
     ./mysql.nix
     ./namespaces
