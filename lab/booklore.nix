@@ -32,6 +32,7 @@ in
     (lib.mkIf config.lab.booklore.enable {
       lab = {
         endpoints.sites."booklore" = {
+          title = "Grimmory";
           exposure = "public";
           caddyConfig = "reverse_proxy 127.0.0.1:${toString config.lab.booklore.port}";
         };

@@ -57,7 +57,6 @@ let
           ${sysctl} -w net.ipv4.conf.veth-${name}.forwarding=1
           ${sysctl} -w net.ipv4.conf.veth-${name}.rp_filter=1
         '';
-        # forwarding only for nat children (nftables' forward chain restricts it)
         direct = ''
           set -e
           ${sysctl} -w net.ipv4.ip_forward=${if h.natChildren name != { } then "1" else "0"}
@@ -117,7 +116,6 @@ let
           netns
           "setup-network@${ns.nat.via}.service"
         ];
-        # the parent end disappears with the parent namespace
         bindsTo = [ "netns@${ns.nat.via}.service" ];
       };
       none = {
@@ -132,7 +130,6 @@ let
           "${pkgs.coreutils}/bin/true"
         else
           writeZsh "move-netdev-${name}.zsh" (
-            # veth: uplink here, nat-<name> in nat.via
             if ns.uplink == "nat" then
               ''
                 set -e
@@ -142,9 +139,8 @@ let
                 ${ip} -n ns-${ns.nat.via} addr replace ${h.natSubnet ns}.1/30 dev nat-${name}
                 ${ip} -n ns-${ns.nat.via} link set nat-${name} up
               ''
-            # vlan-<name> created inside the namespace. loose_binding: it can come up
-            # before networkd raises the parent (else ENETDOWN), and a parent bounce
-            # doesn't down it and flush the namespace's routes.
+            # loose_binding: up before networkd raises the parent, and a parent
+            # bounce doesn't flush the namespace's routes
             else
               ''
                 set -e
@@ -155,7 +151,6 @@ let
                     netns ns-${name} type vlan id ${toString net.${name}} loose_binding on
                 fi
               ''
-              # veth-<name> here, veth-tr-<name> in the host (configured by networkd)
               + lib.optionalString (ns.uplink == "transit") ''
                 if ! ${ip} -n ns-${name} link show veth-${name} >/dev/null 2>&1; then
                   # a leftover host end would block re-creating the pair
@@ -235,7 +230,6 @@ in
             ${search}
             options edns0 trust-ad
           '';
-          # the parent VLAN's resolver through the NAT (IPv4 only)
           nat = ''
             nameserver ${net.ip net.${ns.nat.via} gateway}
             options edns0 trust-ad

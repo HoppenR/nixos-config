@@ -15,7 +15,6 @@ let
   client = lib.head rel.clients;
   # substituted at service start, so the hash never enters the nix store
   adminPasswordHashPlaceholder = "@ADMIN_PASSWORD_HASH@";
-  # public; the key is in sops (adguardhome/key)
   certificate = ../keys/adguardhome-certificate.crt;
 in
 {
@@ -29,6 +28,7 @@ in
       (lib.mkIf rel.isClient {
         lab.endpoints.sites = {
           "adguardhome" = {
+            title = "AdGuard Home";
             exposure = "internal";
             caddyConfig = ''
               reverse_proxy https://[${net.ip6 net.mgmt rel.host}]:443 {
@@ -155,39 +155,32 @@ in
                 "quic://dns.quad9.net"
                 "https://dns.quad9.net/dns-query"
               ];
-              # first answer wins: one stalled upstream mustn't hold queries until
-              # the timeout
+              # a stalled upstream mustn't hold queries until the timeout
               upstream_mode = "parallel";
               upstream_timeout = "3s";
-              # the default (20 q/s per /24) silently drops the whole LAN's page-load
-              # bursts; only allowed_clients can query anyway
+              # the default (20 q/s per /24) silently drops the LAN's page-load bursts
               ratelimit = 0;
             };
             filtering = {
+              # Prevent leaking the 127.0.0.2 entry in /etc/hosts
               rewrites =
-                # Prevent leaking the 127.0.0.2 entry in /etc/hosts
-                [
-                  {
-                    domain = "${config.networking.hostName}.${config.networking.domain}";
-                    answer = net.ip net.mgmt config.networking.hostName;
-                    enabled = true;
-                  }
-                  {
-                    domain = "${config.networking.hostName}.${config.networking.domain}";
-                    answer = net.ip6 net.mgmt config.networking.hostName;
-                    enabled = true;
-                  }
-                  {
-                    domain = "${config.networking.hostName}";
-                    answer = net.ip net.mgmt config.networking.hostName;
-                    enabled = true;
-                  }
-                  {
-                    domain = "${config.networking.hostName}";
-                    answer = net.ip6 net.mgmt config.networking.hostName;
-                    enabled = true;
-                  }
-                ];
+                lib.concatMap
+                  (domain: [
+                    {
+                      inherit domain;
+                      answer = net.ip net.mgmt config.networking.hostName;
+                      enabled = true;
+                    }
+                    {
+                      inherit domain;
+                      answer = net.ip6 net.mgmt config.networking.hostName;
+                      enabled = true;
+                    }
+                  ])
+                  [
+                    "${config.networking.hostName}.${config.networking.domain}"
+                    config.networking.hostName
+                  ];
             };
             tls = {
               enabled = true;

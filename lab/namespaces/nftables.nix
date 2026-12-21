@@ -16,7 +16,6 @@ let
       toString config.users.users.${user}.uid
     else
       ''"${user}"'';
-  # fromHost: only allowedUsers may connect to the in-namespace proxy port
   mkOutputChain =
     opts:
     lib.optionalString (opts.fromHost != { }) (

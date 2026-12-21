@@ -141,9 +141,8 @@ in
 
       systemd.services = {
         "podman-joplin-server" = {
-          # podman and pasta in ns-guest: the container's only uplink is vlan-guest.
-          # Only the namespace, not ns.serviceConfig: rootless podman re-enters its
-          # pause process's mount namespace, so binds would apply inconsistently.
+          # only the namespace, not ns.serviceConfig: rootless podman re-enters its
+          # pause process's mount namespace, so binds would apply inconsistently
           serviceConfig.NetworkNamespacePath = ns.serviceConfig.NetworkNamespacePath;
           after = [
             "rclone-joplin.service"

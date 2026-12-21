@@ -18,7 +18,6 @@ let
   ns = endpoints.public.namespace;
   public4 = net.ip net.${ns} client;
   public6 = net.ip6 net.${ns} client;
-  # IPv4 only: transit has no IPv6
   mgmtToPublic = iif: oif: ''
     iifname "${iif}" oifname "${oif}" ip saddr ${net.subnet net.mgmt top} ip daddr ${public4} tcp dport { 80, 443 } accept
     iifname "${iif}" oifname "${oif}" ip saddr ${net.subnet net.mgmt top} ip daddr ${public4} udp dport 443 accept
@@ -58,7 +57,6 @@ in
         }
       ]) endpoints.internalHostnames;
 
-    # guest clients: public sites only, directly on the VLAN
     services.dnsmasq.settings = lib.mkIf config.lab.dnsmasq.enable {
       host-record = map (n: "${n},${public4},${public6}") endpoints.publicHostnames;
       # Our own HTTPS record (1 . alpn="h3,h2"): the upstream one carries

@@ -62,7 +62,6 @@ in
           exposure = "public";
           caddyConfig = "reverse_proxy unix/${config.services.streamserver.socket.path}";
         };
-        # internet via NAT through ns-guest, nothing else reachable
         lab.namespaces.streams = {
           uplink = "nat";
           nat = {

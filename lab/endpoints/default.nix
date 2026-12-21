@@ -63,6 +63,17 @@ in
                 ];
                 description = "public: caddy-public, reachable from the internet; internal: caddy-internal, mgmt only";
               };
+              title = lib.mkOption {
+                type = lib.types.str;
+                default = if name == "@" then config.networking.domain else lib.toSentenceCase name;
+                defaultText = lib.literalExpression "lib.toSentenceCase name";
+                description = "Label on the front page";
+              };
+              listed = lib.mkOption {
+                type = lib.types.bool;
+                default = true;
+                description = "Show on the front page (internal sites only to mgmt clients)";
+              };
               caddyConfig = lib.mkOption {
                 type = lib.types.str;
                 description = "The Caddy site block's body";

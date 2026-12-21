@@ -196,7 +196,6 @@ in
               };
             };
 
-            # read-only, for services running in the namespace
             setupUnit = lib.mkOption {
               type = lib.types.str;
               readOnly = true;
@@ -212,10 +211,8 @@ in
                   "/etc/netns/ns-${name}/resolv.conf:/etc/resolv.conf"
                   "/etc/netns/ns-${name}/hosts:/etc/hosts"
                 ];
-                # Host-namespace resolvers would answer with the host's (mgmt) view.
-                # Only their sockets are hidden: /etc/resolv.conf may symlink into
-                # /run/systemd/resolve, and a bind ending up under an inaccessible
-                # path is dropped.
+                # the host's resolvers answer with the mgmt view; only their sockets are
+                # hidden, as resolv.conf may point into /run/systemd/resolve
                 InaccessiblePaths = [
                   "-/run/nscd"
                   "-/run/systemd/resolve/io.systemd.Resolve"

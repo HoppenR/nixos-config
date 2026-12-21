@@ -10,9 +10,8 @@ let
   cfg = config.services.home-assistant;
   role = "homeassistant";
   port = 8123;
-  # HA (since 2026.x) keeps its http settings in .storage/http: YAML is imported
-  # once, as a trial that reverts unless confirmed in the UI. Written on every
-  # start instead, as the confirmed config; values are HA's normalized form.
+  # HA keeps http settings in .storage/http (YAML is imported once, as a trial that
+  # reverts unless confirmed in the UI): write it as confirmed, in HA's normalized form
   httpStore = pkgs.writeText "home-assistant-http-store.json" (
     builtins.toJSON {
       version = 3;
@@ -64,6 +63,7 @@ in
     (lib.mkIf config.lab.homeAssistant.enable {
       lab = {
         endpoints.sites."home" = {
+          title = "Home Assistant";
           exposure = "internal";
           caddyConfig = "reverse_proxy 127.0.0.1:${toString port}";
         };
@@ -118,7 +118,6 @@ in
         tmpfiles.rules = [
           "d ${cfg.configDir} 0700 hass hass - -"
         ]
-        # created if missing (with empty content of the right type), never overwritten
         ++ lib.mapAttrsToList (f: empty: "f ${cfg.configDir}/${f} 0600 hass hass - ${empty}") {
           "automations.yaml" = "[]";
           "scenes.yaml" = "[]";

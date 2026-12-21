@@ -9,7 +9,15 @@
 }:
 let
   machine = inventory.${config.networking.hostName};
-  gateway = topology.${machine.topology}.gateway;
+  top = topology.${machine.topology};
+  gateway = top.gateway;
+  frontpageSites =
+    exposure:
+    lib.concatStringsSep ";" (
+      lib.mapAttrsToList (_: s: "${s.hostname}|${s.title}") (
+        lib.filterAttrs (_: s: s.exposure == exposure && s.listed) config.lab.endpoints.sites
+      )
+    );
 in
 {
   imports = [
@@ -76,18 +84,27 @@ in
       sites = {
         "@" = {
           exposure = "public";
+          listed = false;
+          # client_ip can't be faked: guests are rp-filtered at bifrost, and the
+          # tunnel's CF-Connecting-IP is only trusted from loopback
           caddyConfig = ''
+            @mgmt client_ip ${net.subnet net.mgmt top} ${net.subnet6 net.mgmt top}
+            vars public_sites "${frontpageSites "public"}"
+            vars @mgmt internal_sites "${frontpageSites "internal"}"
+            @frontpage path / /index.html
+            templates @frontpage
+            header @frontpage Cache-Control no-cache
             root * /replicated/web
             file_server browse
           '';
         };
         "www" = {
           exposure = "public";
+          listed = false;
           caddyConfig = "redir https://${config.networking.domain}{uri}";
         };
       };
     };
-    # guest-facing services; the root namespace only has vlan-mgmt
     namespaces.guest = {
       uplink = "direct";
       parentDevice = "lan0";

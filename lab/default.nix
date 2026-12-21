@@ -1,11 +1,9 @@
 { lib, ... }:
 {
   imports = [
-    # Common
     ./greetd.nix
     ./home-assistant.nix
     ./openssh.nix
-    # Relations
     ./relations.nix
     ./adguardhome.nix
     ./proxmox.nix
@@ -13,7 +11,6 @@
     ./streams.nix
     ./zed.nix
     ./zfs-replication.nix
-    # Specialized
     ./booklore.nix
     ./chrony.nix
     ./dnsmasq.nix

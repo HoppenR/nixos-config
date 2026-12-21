@@ -20,7 +20,6 @@ in
         exposure = "public";
         caddyConfig = "reverse_proxy unix/${socketPath}";
       };
-      # lo only. In: the socket above. Out: postgres (unix socket) and postfix.
       namespaces.vaultwarden = {
         uplink = "none";
         toHost.http = {
@@ -77,7 +76,6 @@ in
           SIGNUPS_ALLOWED = false;
           SMTP_FROM = "contact@${config.networking.domain}";
           SMTP_FROM_NAME = "Vaultwarden Service";
-          # the smtp bridge (lab.postfix.namespaceClients)
           SMTP_HOST = "127.0.0.1";
           SMTP_PORT = 25;
           SMTP_SECURITY = "off";

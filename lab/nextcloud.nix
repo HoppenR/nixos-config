@@ -6,15 +6,12 @@
   ...
 }:
 let
-  # NOTE: adminuser/adminpassFile were removed in NixOS 26.11.
-  # On a fresh install with an empty DB, create the admin user manually:
-  #   sudo nextcloud-occ user:add admin
-  #   sudo nextcloud-occ group:adduser admin admin
-  # Password is "nextcloud/adminpass" in ../secrets/secrets.yaml
+  # NixOS 26.11 dropped adminuser/adminpassFile. On a fresh DB, as root:
+  #   nextcloud-occ-ns user:add admin && nextcloud-occ-ns group:adduser admin admin
+  # (password: sops nextcloud/adminpass)
 
   rel = relations.rcloneMounts;
   ns = config.lab.namespaces.nextcloud;
-  # everything that runs Nextcloud code (or serves it) runs in ns-nextcloud
   nsUnits = [
     "phpfpm-nextcloud"
     "nextcloud-setup"
@@ -24,7 +21,6 @@ let
     "nextcloud-notify_push_setup"
   ];
   nsSockets = lib.mapAttrsToList (_: s: s.socketUnit) ns.fromHost;
-  # occ in ns-nextcloud with the units' credentials.
   occNs =
     let
       serviceConfig = ns.serviceConfig // {
@@ -89,7 +85,6 @@ in
           enable = true;
           namespaceClients.nextcloud = [ config.users.users.nextcloud.name ];
         };
-        # NAT through ns-guest: push proxy, calendar subscriptions, federation
         namespaces.nextcloud = {
           uplink = "nat";
           nat = {
@@ -98,6 +93,7 @@ in
           };
         };
         endpoints.sites."cloud" = {
+          title = "Nextcloud";
           exposure = "public";
           namespaceClients = [ "nextcloud" ];
           caddyConfig = ''
@@ -169,8 +165,6 @@ in
           };
         };
         groups.nextcloud = {
-          # reads config.php and the data dir; caddy-public reaches the sockets via
-          # lab.endpoints.public.backendGroup
           members = [ config.users.users.nextcloud.name ];
           gid = 987;
         };
@@ -181,8 +175,7 @@ in
           "nextcloud-notify_push" = {
             after = [ "postgresql.target" ];
             requires = [ "postgresql.target" ];
-            # notify_push creates its socket 0660 with its primary group: make that
-            # the caddy upstream group, keep nextcloud for reading config.php
+            # its socket (0660) gets its primary group; nextcloud reads config.php
             serviceConfig = {
               Group = lib.mkForce config.lab.endpoints.public.backendGroup;
               SupplementaryGroups = [ "nextcloud" ];
@@ -237,8 +230,7 @@ in
           maxUploadSize = "10G";
           package = pkgs.nextcloud35;
 
-          # configureRedis runs redis as the nextcloud user instead of the
-          # intended redis-nextcloud user
+          # configureRedis would run redis as nextcloud, not redis-nextcloud
           caching.redis = true;
           configureRedis = false;
 
@@ -267,8 +259,6 @@ in
               port = 0;
             };
             trashbin_retention_obligation = "auto, 1";
-            # peers that forward a client IP: cloudflared (loopback), ns-nextcloud
-            # (own-URL calls)
             trusted_proxies = [
               "127.0.0.1"
               "::1"
@@ -283,9 +273,8 @@ in
           };
           # forbids dbpassFile; db, role and ordering are declared below
           database.createLocally = false;
-          # The module builds "postgresql://user:pass/db?host=/socket" (no '@')
-          # for socket+password. A percent-encoded host avoids that branch;
-          # sqlx treats a decoded host starting with '/' as the socket dir.
+          # the module's socket+password URL has no '@'; sqlx accepts a
+          # percent-encoded socket dir as host
           notify_push.dbhost = "%2Frun%2Fpostgresql";
         };
         phpfpm = {

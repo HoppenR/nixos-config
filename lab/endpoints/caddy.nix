@@ -71,7 +71,6 @@ let
       tls = "import tls_dns";
       bind = _: "";
     };
-    # ACME HTTP-01 (through the tunnel's path rule, or directly): no DNS credentials
     public = {
       user = "caddy-public";
       stateDir = "caddy-public";
@@ -156,7 +155,6 @@ let
         Group = inst.user;
         ExecStart = "${lib.getExe package} run ${runOptions}";
         ExecReload = "${lib.getExe package} reload ${runOptions} --address unix/${adminSocket name} --force";
-        # data in $HOME/.local/share/caddy (= /var/lib/<stateDir>)
         StateDirectory = inst.stateDir;
         StateDirectoryMode = "0700";
         RuntimeDirectory = "caddy-${name}";
@@ -237,7 +235,6 @@ in
         })
       ) publicSites
     );
-    # QUIC buffer sizes, as the nixpkgs caddy module sets them
     boot.kernel.sysctl = {
       "net.core.rmem_max" = lib.mkDefault 2500000;
       "net.core.wmem_max" = lib.mkDefault 2500000;

@@ -15,6 +15,7 @@ in
 
   config = lib.mkIf config.lab.esphome.enable {
     lab.endpoints.sites."esphome" = {
+      title = "ESPHome";
       exposure = "internal";
       caddyConfig = "reverse_proxy 127.0.0.1:${toString port}";
     };
@@ -32,7 +33,6 @@ in
           '';
           restartUnits = [ "esphome.service" ];
         };
-        # device configs use `!secret wifi_ssid` / `!secret wifi_password`
         "esphome-secrets" = {
           path = "/var/lib/esphome/secrets.yaml";
           owner = "esphome";
@@ -50,8 +50,7 @@ in
     programs.nix-ld.enable = true;
     systemd.services.esphome = {
       environment = {
-        NIX_LD = "/run/current-system/sw/share/nix-ld/lib/ld.so";
-        NIX_LD_LIBRARY_PATH = "/run/current-system/sw/share/nix-ld/lib";
+        inherit (config.environment.sessionVariables) NIX_LD NIX_LD_LIBRARY_PATH;
       };
       # nixpkgs' ninja runs build steps with `sh` from PATH, not /bin/sh
       path = [ pkgs.bash ];
@@ -61,11 +60,9 @@ in
       enable = true;
       address = "127.0.0.1";
       inherit port;
-      # only bound when remote builds are enabled in its settings; keep it local
       remoteBuildAddress = "127.0.0.1";
       trustedDomains = [ hostname ];
       environmentFile = config.sops.templates."esphome-env".path;
-      # flashing over USB happens on a workstation; skadi only does OTA
       allowedDevices = [ ];
     };
   };
