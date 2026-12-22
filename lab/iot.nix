@@ -105,13 +105,9 @@ in
       );
     };
 
-    networking.firewall.extraForwardRules = lib.mkMerge [
-      # before the general transit -> wan0 accept
-      (lib.mkBefore ''
-        iifname "vrf-transit" oifname "wan0" ip saddr ${subnet} drop
-      '')
-      (lib.optionalString (cfg.controllers != [ ]) (controllersToDevices "vrf-transit" "veth-tr-iot"))
-    ];
+    networking.firewall.extraForwardRules = lib.optionalString (cfg.controllers != [ ]) (
+      controllersToDevices "vrf-transit" "veth-tr-iot"
+    );
 
     services.adguardhome.settings.filtering.rewrites = lib.mapAttrsToList (name: d: {
       domain = "${name}.iot.${config.networking.domain}";

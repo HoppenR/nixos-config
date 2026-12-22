@@ -1,5 +1,5 @@
 # The router's side of the client's lab.endpoints: DNS records for every site, and
-# the route from mgmt to caddy-public on the client's public VLAN address.
+# the routes to caddy-public (from mgmt and VPN) and caddy-internal (from VPN).
 {
   inputs,
   lib,
@@ -18,9 +18,16 @@ let
   ns = endpoints.public.namespace;
   public4 = net.ip net.${ns} client;
   public6 = net.ip6 net.${ns} client;
-  mgmtToPublic = iif: oif: ''
-    iifname "${iif}" oifname "${oif}" ip saddr ${net.subnet net.mgmt top} ip daddr ${public4} tcp dport { 80, 443 } accept
-    iifname "${iif}" oifname "${oif}" ip saddr ${net.subnet net.mgmt top} ip daddr ${public4} udp dport 443 accept
+  vpn = config.lab.wireguard;
+  sources = lib.concatStringsSep ", " (
+    [ (net.subnet net.mgmt top) ] ++ lib.optional vpn.enable vpn.subnet
+  );
+  toPublic = iif: oif: ''
+    iifname "${iif}" oifname "${oif}" ip saddr { ${sources} } ip daddr ${public4} tcp dport { 80, 443 } accept
+    iifname "${iif}" oifname "${oif}" ip saddr { ${sources} } ip daddr ${public4} udp dport 443 accept
+  '';
+  vpnToInternal = iif: oif: ''
+    iifname "${iif}" oifname "${oif}" ip saddr ${vpn.subnet} ip daddr ${net.ip net.mgmt client} tcp dport { 80, 443 } accept
   '';
 in
 {
@@ -33,8 +40,14 @@ in
       }
     ];
 
-    networking.firewall.extraForwardRules = mgmtToPublic "vrf-transit" "veth-tr-${ns}";
-    lab.namespaces.${ns}.firewall.extraForwardRules = mgmtToPublic "veth-${ns}" "vlan-${ns}";
+    networking.firewall.extraForwardRules = lib.mkMerge [
+      (toPublic "vrf-transit" "veth-tr-${ns}")
+      (lib.mkIf vpn.enable (vpnToInternal "vrf-transit" "veth-tr-mgmt"))
+    ];
+    lab.namespaces = {
+      ${ns}.firewall.extraForwardRules = toPublic "veth-${ns}" "vlan-${ns}";
+      mgmt.firewall.extraForwardRules = lib.mkIf vpn.enable (vpnToInternal "veth-mgmt" "vlan-mgmt");
+    };
 
     # mgmt clients: public sites A only (the route is IPv4 only); AAAA/HTTPS get
     # an empty answer

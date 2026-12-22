@@ -134,6 +134,13 @@ in
       enable = true;
       controllers = [ "skadi" ];
     };
+    wireguard = {
+      enable = true;
+      peers.phone = {
+        id = 2;
+        publicKeyFile = ../keys/wg-phone.pub;
+      };
+    };
     openssh = {
       enable = true;
       namespace = true;
@@ -156,8 +163,17 @@ in
       allowedTCPPorts = [ ];
       allowedUDPPorts = [ ];
       checkReversePath = "strict";
+      # internet only for listed sources: mgmt, guest, and ns-mgmt/ns-guest themselves
+      # (their upstream DNS and NTP use the transit address)
       extraForwardRules = ''
-        iifname "vrf-transit" oifname "wan0" accept
+        iifname "vrf-transit" oifname "wan0" ip saddr { ${
+          lib.concatStringsSep ", " [
+            (net.subnet net.mgmt top)
+            (net.subnet net.guest top)
+            "172.26.${toString net.mgmt}.2"
+            "172.26.${toString net.guest}.2"
+          ]
+        } } accept
       '';
       filterForward = true;
       interfaces = {

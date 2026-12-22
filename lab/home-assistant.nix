@@ -107,6 +107,10 @@ in
         extraPackages = ps: [ ps.psycopg2 ];
         config = {
           default_config = { };
+          # here, as the module's homeassistant: block locks them in the UI
+          homeassistant = lib.genAttrs [ "internal_url" "external_url" ] (
+            _: "https://${config.lab.endpoints.sites."home".hostname}"
+          );
           recorder.db_url = "!secret db_url";
           "automation ui" = "!include automations.yaml";
           "script ui" = "!include scripts.yaml";

@@ -17,6 +17,7 @@ let
     mgmt = 10;
     guest = 20;
     iot = 30;
+    vpn = 40;
     subnet = vlan: top: "${top.ipBase}.${toString vlan}.0/24";
     subnet6 = vlan: top: "${top.ip6Base}:${toString vlan}::0/64";
     ip =

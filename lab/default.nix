@@ -13,6 +13,7 @@
     ./zfs-replication.nix
     ./booklore.nix
     ./chrony.nix
+    ./ddns.nix
     ./dnsmasq.nix
     ./esphome.nix
     ./endpoints
@@ -25,6 +26,7 @@
     ./postfix.nix
     ./postgres.nix
     ./vaultwarden.nix
+    ./wireguard.nix
   ];
 
   options.lab = {

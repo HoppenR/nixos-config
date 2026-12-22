@@ -68,6 +68,10 @@ in
 
   lab = {
     booklore.enable = true;
+    ddns = {
+      enable = true;
+      names = [ "vpn" ];
+    };
     esphome.enable = true;
     homeAssistant.enable = true;
     joplin.enable = true;
@@ -85,10 +89,11 @@ in
         "@" = {
           exposure = "public";
           listed = false;
-          # client_ip can't be faked: guests are rp-filtered at bifrost, and the
-          # tunnel's CF-Connecting-IP is only trusted from loopback
+          # mgmt and VPN clients. client_ip can't be faked: guests are rp-filtered at
+          # bifrost, WireGuard pins each peer's address, and cloudflared's
+          # CF-Connecting-IP is only trusted from loopback
           caddyConfig = ''
-            @mgmt client_ip ${net.subnet net.mgmt top} ${net.subnet6 net.mgmt top}
+            @mgmt client_ip ${net.subnet net.mgmt top} ${net.subnet6 net.mgmt top} ${net.subnet net.vpn top}
             vars public_sites "${frontpageSites "public"}"
             vars @mgmt internal_sites "${frontpageSites "internal"}"
             @frontpage path / /index.html
