@@ -28,14 +28,9 @@ let
   '';
 
   dnsmasqConf = pkgs.writeText "dnsmasq-iot.conf" ''
+    port=0
     interface=vlan-iot
     bind-interfaces
-    no-resolv
-    no-hosts
-    no-poll
-    domain-needed
-    domain=iot.${config.networking.domain}
-    local=/iot.${config.networking.domain}/
     dhcp-authoritative
     dhcp-leasefile=/var/lib/dnsmasq-iot/dnsmasq.leases
     # fixed addresses for declared devices; a small pool for new ones, so their
@@ -49,7 +44,6 @@ let
     )}
     # a router for replies to the controllers; nothing else is forwarded
     dhcp-option=option:router,${gateway}
-    dhcp-option=option:dns-server,${gateway}
   '';
 in
 {
@@ -97,8 +91,7 @@ in
 
     lab.namespaces.iot.firewall = {
       extraInputRules = ''
-        iifname "vlan-iot" udp dport { 53, 67 } accept
-        iifname "vlan-iot" tcp dport 53 accept
+        iifname "vlan-iot" udp dport 67 accept
       '';
       extraForwardRules = lib.optionalString (rel.clients != [ ]) (
         controllersToDevices "veth-iot" "vlan-iot"
