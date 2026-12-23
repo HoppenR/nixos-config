@@ -70,9 +70,9 @@ in
     boot.kernel.sysctl."net.ipv4.udp_l3mdev_accept" = 1;
 
     networking.firewall = {
+      # in a VRF the input hook sees vrf-transit as iif; sdif is the real interface
       extraInputRules = ''
-        iifname "wan0" udp dport ${toString cfg.port} accept
-        meta sdifname "wan0" udp dport ${toString cfg.port} accept
+        iifname "vrf-transit" meta sdifname "wan0" udp dport ${toString cfg.port} accept
       '';
       # DNS; the sites' rules are in lab/endpoints/router.nix
       extraForwardRules = ''
