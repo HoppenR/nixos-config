@@ -141,7 +141,7 @@
         '')
         (lib.mkAfter /* zsh */ ''
           PROMPT='[%n@%m %F{2}%4(c:…/:)%3c%f$vcs_info_msg_0_]%F{2}%(?.$.?)%f ';
-          RPROMPT='%(?..%F{1}%?%f)';
+          RPROMPT='%(1j.%F{3}󱁤 %j%f .)%(?..%F{1}⚠ %?%f)';
 
           setopt    AUTO_PUSHD
           setopt no_CASE_GLOB

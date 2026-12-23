@@ -279,10 +279,46 @@ in
           return title
         end)
 
+        local function caelestia_colors()
+          local state = os.getenv('XDG_STATE_HOME') or (wezterm.home_dir .. '/.local/state')
+          local path = state .. '/caelestia/scheme.json'
+          local f = io.open(path, 'r')
+          if not f then
+            return nil
+          end
+          local ok, scheme = pcall(wezterm.json_parse, f:read('*a'))
+          f:close()
+          if not ok or type(scheme) ~= 'table' or type(scheme.colours) ~= 'table' then
+            return nil
+          end
+          wezterm.add_to_config_reload_watch_list(path)
+          local c = scheme.colours
+          local function hex(name)
+            return '#' .. c[name]
+          end
+          local ansi, brights = {}, {}
+          for i = 0, 7 do
+            ansi[i + 1] = hex('term' .. i)
+            brights[i + 1] = hex('term' .. (i + 8))
+          end
+          return {
+            foreground = hex('onSurface'),
+            background = hex('surface'),
+            cursor_bg = hex('secondary'),
+            cursor_border = hex('secondary'),
+            selection_bg = hex('secondary'),
+            ansi = ansi,
+            brights = brights,
+            indexed = { [16] = hex('primary'), [17] = hex('secondary'), [18] = hex('tertiary') },
+          }
+        end
+        local colors = caelestia_colors()
+
         return {
           font = wezterm.font("monospace"),
           font_size = 17.0,
-          color_scheme = "Tokyo Night",
+          colors = colors,
+          color_scheme = colors == nil and "Tokyo Night" or nil,
           window_background_opacity = 0.95,
           text_background_opacity = 1.0,
           audible_bell = "Disabled",
@@ -318,9 +354,6 @@ in
     };
     zsh = {
       initContent = /* zsh */ ''
-        if [[ -f ~/.local/state/caelestia/sequences.txt ]]; then
-          cat "${config.home.homeDirectory}/.local/state/caelestia/sequences.txt"
-        fi
         function reset_prog_title() {
           print -Pn "\e]2;%~\a"
         }
