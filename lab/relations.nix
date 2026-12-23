@@ -15,6 +15,12 @@ let
       clients = [ "skadi" ];
       host = "bifrost";
     };
+    # clients: controllers that may connect to the IoT devices
+    iot = {
+      enabled = true;
+      clients = [ "skadi" ];
+      host = "bifrost";
+    };
     proxmox = {
       enabled = true;
       clients = [ "skadi" ];

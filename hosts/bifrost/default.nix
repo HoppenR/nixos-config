@@ -16,10 +16,18 @@
     };
   };
 
-  lab.iot.devices = {
-    esp-test = {
-      mac = "68:09:47:48:c1:4c";
-      id = 10;
+  lab = {
+    iot.devices = {
+      esp-test = {
+        mac = "68:09:47:48:c1:4c";
+        id = 10;
+      };
+    };
+    wireguard.peers = {
+      phone = {
+        id = 2;
+        publicKeyFile = ../../keys/wg-phone.pub;
+      };
     };
   };
 

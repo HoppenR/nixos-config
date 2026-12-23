@@ -130,17 +130,8 @@ in
         gatewayMac = "3e:1c:5a:9d:40:7b";
       };
     };
-    iot = {
-      enable = true;
-      controllers = [ "skadi" ];
-    };
-    wireguard = {
-      enable = true;
-      peers.phone = {
-        id = 2;
-        publicKeyFile = ../keys/wg-phone.pub;
-      };
-    };
+    iot.enable = true;
+    wireguard.enable = true;
     openssh = {
       enable = true;
       namespace = true;
@@ -215,7 +206,7 @@ in
         bridgeConfig = {
           AgeingTimeSec = 60;
           ForwardDelaySec = 2;
-          MulticastQuerier = true;
+          MulticastQuerier = false;
           MulticastSnooping = false;
           VLANFiltering = true;
           DefaultPVID = "none";

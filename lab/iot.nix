@@ -7,17 +7,19 @@
   inventory,
   topology,
   net,
+  relations,
   ...
 }:
 let
   cfg = config.lab.iot;
+  rel = relations.iot;
   ns = config.lab.namespaces.iot;
   hostName = config.networking.hostName;
   top = topology.${inventory.${hostName}.topology};
   gateway = net.ip net.iot hostName;
   subnet = net.subnet net.iot top;
   deviceIp = d: "${top.ipBase}.${toString net.iot}.${toString d.id}";
-  controllers = lib.concatMapStringsSep ", " (h: net.ip net.mgmt h) cfg.controllers;
+  controllers = lib.concatMapStringsSep ", " (h: net.ip net.mgmt h) rel.clients;
   ports = lib.concatMapStringsSep ", " toString cfg.controllerPorts;
   # ping: ESPHome's device builder uses it to show whether a device is online
   controllersToDevices = iif: oif: ''
@@ -68,12 +70,6 @@ in
         }
       );
     };
-    controllers = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ ];
-      example = [ "skadi" ];
-      description = "Hosts whose mgmt address may connect to the devices";
-    };
     controllerPorts = lib.mkOption {
       type = lib.types.listOf lib.types.port;
       default = [
@@ -93,6 +89,10 @@ in
           lib.length ids == lib.length (lib.unique ids);
         message = "lab.iot.devices: ids must be unique";
       }
+      {
+        assertion = rel.isHost;
+        message = "lab.iot: enable it on the iot relation's host (lab/relations.nix)";
+      }
     ];
 
     lab.namespaces.iot.firewall = {
@@ -100,12 +100,12 @@ in
         iifname "vlan-iot" udp dport { 53, 67 } accept
         iifname "vlan-iot" tcp dport 53 accept
       '';
-      extraForwardRules = lib.optionalString (cfg.controllers != [ ]) (
+      extraForwardRules = lib.optionalString (rel.clients != [ ]) (
         controllersToDevices "veth-iot" "vlan-iot"
       );
     };
 
-    networking.firewall.extraForwardRules = lib.optionalString (cfg.controllers != [ ]) (
+    networking.firewall.extraForwardRules = lib.optionalString (rel.clients != [ ]) (
       controllersToDevices "vrf-transit" "veth-tr-iot"
     );
 

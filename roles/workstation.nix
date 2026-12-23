@@ -132,10 +132,16 @@ in
 
   networking = {
     firewall = {
-      interfaces."vlan-mgmt".allowedUDPPorts = [
-        # mDNS
-        5353
-      ];
+      interfaces = {
+        "laptop-wifi".allowedUDPPorts = [
+          # mDNS
+          5353
+        ];
+        "vlan-mgmt".allowedUDPPorts = [
+          # mDNS
+          5353
+        ];
+      };
     };
     wireless.iwd = {
       enable = true;
@@ -363,11 +369,6 @@ in
       pulse.enable = true;
       alsa.enable = true;
       jack.enable = false;
-    };
-    resolved = {
-      settings.Resolve = {
-        MulticastDNS = true;
-      };
     };
     sanoid = {
       enable = true;

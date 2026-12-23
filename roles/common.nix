@@ -208,8 +208,11 @@ in
     };
     run0 = {
       enable = true;
-      # TODO: allow remote persistent auth?
-      persistentAuth.enable = true;
+      persistentAuth = {
+        enable = true;
+        # TODO: allow remote persistent auth?
+        enableRemote = false;
+      };
     };
   };
 
