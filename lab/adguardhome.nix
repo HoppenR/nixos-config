@@ -151,8 +151,10 @@ in
                 (net.subnet net.mgmt top)
                 (net.subnet6 net.mgmt top)
               ];
+              # prefer TLS over QUIC: an idle QUIC connection outlives bifrost's UDP NAT mapping
+              # and then times out ("deadline exceeded" in the journal)
               upstream_dns = [
-                "quic://dns.quad9.net"
+                "tls://dns.quad9.net"
                 "https://dns.quad9.net/dns-query"
               ];
               # a stalled upstream mustn't hold queries until the timeout
