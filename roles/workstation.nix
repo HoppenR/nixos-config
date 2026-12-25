@@ -64,7 +64,9 @@ let
   '';
 
   machine = inventory.${config.networking.hostName};
-  gateway = topology.${machine.topology}.gateway;
+  top = topology.${machine.topology};
+  inherit (top) gateway;
+  localsendPort = 53317;
 in
 {
   imports = [
@@ -125,6 +127,12 @@ in
     };
   };
 
+  programs.localsend = {
+    enable = true;
+    # its default opens the port on every interface; networking.firewall opens it for home only
+    openFirewall = false;
+  };
+
   lab = {
     greetd.enable = true;
     mainUser = "christoffer";
@@ -137,11 +145,19 @@ in
           # mDNS
           5353
         ];
-        "vlan-mgmt".allowedUDPPorts = [
-          # mDNS
-          5353
-        ];
+        "vlan-mgmt" = {
+          allowedTCPPorts = [ localsendPort ];
+          allowedUDPPorts = [
+            # mDNS
+            5353
+            localsendPort
+          ];
+        };
       };
+      # LocalSend on Wi-Fi only from home: the interface also joins foreign networks
+      extraInputRules = ''
+        iifname "laptop-wifi" ip saddr ${net.subnet net.mgmt top} meta l4proto { tcp, udp } th dport ${toString localsendPort} accept
+      '';
     };
     wireless.iwd = {
       enable = true;
