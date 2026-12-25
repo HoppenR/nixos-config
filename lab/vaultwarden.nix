@@ -17,7 +17,7 @@ in
   config = lib.mkIf config.lab.vaultwarden.enable {
     lab = {
       endpoints.sites."vaultwarden" = {
-        exposure = "public";
+        exposure = "internal";
         caddyConfig = "reverse_proxy unix/${socketPath}";
       };
       namespaces.vaultwarden = {
