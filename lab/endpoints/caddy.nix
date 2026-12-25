@@ -27,11 +27,13 @@ let
       tls,
       bind,
       body,
+      log,
     }:
     s: ''
       ${s.hostname} {
         ${bind s}
         ${tls}
+        ${log}
         header {
           Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
           defer
@@ -75,6 +77,8 @@ let
       tls = "import tls_dns";
       bind = _: "";
       body = s: s.caddyConfig;
+      log = "";
+      logsDirectory = null;
     };
     public = {
       user = "caddy-public";
@@ -103,12 +107,37 @@ let
           }
         '') namespaceClients}
       '';
-      extra = "";
+      # access log for intrusion detection (CrowdSec), apart from the journal; Caddy
+      # redacts Cookie and Authorization headers. Group-readable for the reader.
+      logsDirectory = "caddy-public";
+      extra = ''
+        (access_log) {
+          log {
+            output file /var/log/caddy-public/access.log {
+              roll_size 10MiB
+              roll_keep 5
+              roll_keep_for 168h
+              mode 0640
+            }
+            format json
+          }
+        }
+        # port 80 in the access log too (Caddy's automatic redirect isn't logged): the
+        # sites redirect, anything else (e.g. scans of the bare IP) gets a 404 that
+        # CrowdSec's probing scenarios count. ACME challenges are answered before routes.
+        http:// {
+          import access_log
+          @sites host ${toString cfg.publicHostnames}
+          redir @sites https://{host}{uri} 308
+          respond 404
+        }
+      '';
       tls = ''
         tls {
           protocols tls1.3
         }
       '';
+      log = "import access_log";
       bind =
         s:
         lib.optionalString (s.namespaceClients != [ ])
@@ -143,7 +172,14 @@ let
           ${inst.global}
         }
         ${inst.extra}
-        ${lib.concatMapStrings (site { inherit (inst) tls bind body; }) inst.sites}
+        ${lib.concatMapStrings (site {
+          inherit (inst)
+            tls
+            bind
+            body
+            log
+            ;
+        }) inst.sites}
       '';
     in
     # formatted, and adapted once at build time to catch syntax errors
@@ -184,6 +220,8 @@ let
         StateDirectoryMode = "0700";
         RuntimeDirectory = "caddy-${name}";
         RuntimeDirectoryMode = "0700";
+        LogsDirectory = lib.mkIf (inst.logsDirectory != null) inst.logsDirectory;
+        LogsDirectoryMode = lib.mkIf (inst.logsDirectory != null) "0750";
         EnvironmentFile = lib.optional (inst.environmentFile != null) inst.environmentFile;
         Restart = "on-failure";
         RestartPreventExitStatus = 1;
