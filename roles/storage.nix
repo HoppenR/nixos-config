@@ -50,6 +50,12 @@ in
   };
 
   lab = {
+    backupExternal = {
+      enable = true;
+      pool = "gimle";
+      source = "holt";
+      exclude = [ "^holt/local" ];
+    };
     greetd = {
       enable = true;
       theme = "container=blue;action=yellow;button=yellow;window=black";

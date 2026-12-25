@@ -12,6 +12,7 @@
     ./zed.nix
     ./zfs-replication.nix
     ./booklore.nix
+    ./backup-external.nix
     ./chrony.nix
     ./ddns.nix
     ./dnsmasq.nix
