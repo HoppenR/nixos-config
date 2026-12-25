@@ -42,8 +42,6 @@ let
               "--vfs-cache-max-size=4Gi"
               "--vfs-write-back=5m"
               "--cache-dir=%C/rclone-${name}"
-              "--uid=${toString config.users.users.${user}.uid}"
-              "--gid=${toString config.users.groups.${group}.gid}"
               "--dir-cache-time=48h"
               "--attr-timeout=48h"
               "--vfs-cache-max-age=48h"

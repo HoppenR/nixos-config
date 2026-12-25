@@ -74,6 +74,7 @@ in
     };
     esphome.enable = true;
     homeAssistant.enable = true;
+    immich.enable = true;
     joplin.enable = true;
     openssh.enable = true;
     vaultwarden.enable = true;

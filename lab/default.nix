@@ -18,6 +18,7 @@
     ./esphome.nix
     ./endpoints
     ./hostapd.nix
+    ./immich.nix
     ./iot.nix
     ./joplin.nix
     ./mysql.nix
