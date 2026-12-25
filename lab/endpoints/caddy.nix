@@ -99,7 +99,11 @@ let
         '') namespaceClients}
       '';
       extra = "";
-      tls = "";
+      tls = ''
+        tls {
+          protocols tls1.3
+        }
+      '';
       bind =
         s:
         lib.optionalString (s.namespaceClients != [ ])
