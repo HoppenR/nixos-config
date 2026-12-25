@@ -113,7 +113,7 @@ let
       extra = ''
         (access_log) {
           log {
-            output file /var/log/caddy-public/access.log {
+            output file ${cfg.public.accessLog} {
               roll_size 10MiB
               roll_keep 5
               roll_keep_for 168h

@@ -190,6 +190,11 @@ in
                 type = lib.types.lines;
                 default = "";
               };
+              extraOutputRules = lib.mkOption {
+                type = lib.types.lines;
+                default = "";
+                description = "Rules in the namespace's output chain (e.g. which users may reach a loopback port)";
+              };
               extraReversePathFilterRules = lib.mkOption {
                 type = lib.types.lines;
                 default = "";

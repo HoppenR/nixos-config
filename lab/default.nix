@@ -14,6 +14,7 @@
     ./booklore.nix
     ./backup-external.nix
     ./chrony.nix
+    ./crowdsec.nix
     ./ddns.nix
     ./dnsmasq.nix
     ./esphome.nix

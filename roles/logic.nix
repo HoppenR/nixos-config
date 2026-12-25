@@ -68,6 +68,7 @@ in
 
   lab = {
     booklore.enable = true;
+    crowdsec.enable = true;
     ddns = {
       enable = true;
       names = [ "vpn" ];

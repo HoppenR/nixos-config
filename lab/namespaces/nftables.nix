@@ -18,7 +18,7 @@ let
       ''"${user}"'';
   mkOutputChain =
     opts:
-    lib.optionalString (opts.fromHost != { }) (
+    lib.optionalString (opts.fromHost != { } || opts.firewall.extraOutputRules != "") (
       "\n"
       + ''
         chain output {
@@ -31,6 +31,7 @@ let
               oifname "lo" ip daddr 127.0.0.1 tcp dport ${toString hs.port} reject with tcp reset
             '') opts.fromHost
           )}
+          ${opts.firewall.extraOutputRules}
         }''
     );
   # direct namespaces with nat children: forward only child -> VLAN, masquerade.

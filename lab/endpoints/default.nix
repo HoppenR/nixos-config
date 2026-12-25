@@ -31,6 +31,12 @@ in
           (needs a direct namespace), for LAN clients.
         '';
       };
+      accessLog = lib.mkOption {
+        type = lib.types.str;
+        readOnly = true;
+        default = "/var/log/caddy-public/access.log";
+        description = "caddy-public's JSON access log; readable by the group caddy-public";
+      };
       allowedCountries = lib.mkOption {
         type = lib.types.listOf lib.types.str;
         default = [ ];
