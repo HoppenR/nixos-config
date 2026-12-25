@@ -75,7 +75,6 @@ in
     esphome.enable = true;
     homeAssistant.enable = true;
     joplin.enable = true;
-    nextcloud.enable = true;
     openssh.enable = true;
     vaultwarden.enable = true;
     endpoints = {
@@ -123,8 +122,6 @@ in
 
   services = {
     pipewire.enable = false;
-    # Nginx is fairly ingrained into a lot of modules, so they mkDefault true
-    nginx.enable = lib.mkForce false;
   };
 
   systemd.network = {

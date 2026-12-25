@@ -81,7 +81,7 @@ in
               namespaceClients = lib.mkOption {
                 type = lib.types.listOf lib.types.str;
                 default = [ ];
-                example = [ "nextcloud" ];
+                example = [ "myapp" ];
                 description = ''
                   public sites: nat namespaces via public.namespace that reach this site at
                   their gateway address, e.g. a service calling its own URL. Their

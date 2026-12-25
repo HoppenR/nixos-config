@@ -22,7 +22,6 @@
     ./joplin.nix
     ./mysql.nix
     ./namespaces
-    ./nextcloud.nix
     ./postfix.nix
     ./postgres.nix
     ./vaultwarden.nix

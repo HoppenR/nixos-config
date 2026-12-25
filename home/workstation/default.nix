@@ -405,9 +405,6 @@ in
         ];
       };
     };
-    nextcloud-client = {
-      enable = true;
-    };
   };
 
   xdg = {
