@@ -86,6 +86,9 @@ in
           vim.opt.jumpoptions = { 'clean', 'stack' }
           vim.opt.listchars = { extends = '▸', nbsp = '◇', tab = '│ ', trail = '∘', leadmultispace = '│   ' }
           vim.opt.matchpairs = { '(:)', '{:}', '[:]', '<:>', '«:»' }
+          -- TODO: after neovim 0.13
+          -- vim.opt.messagesopt = { 'hit-enter', 'history:500', 'progress:c', 'timeout:5000' }
+          vim.opt.messagesopt = { 'hit-enter', 'history:500', 'progress:c' }
 
           vim.keymap.set('n', '<M-C-n>', '<cmd>cnext<CR>')
           vim.keymap.set('n', '<M-C-p>', '<cmd>cprevious<CR>')
@@ -528,7 +531,6 @@ in
               },
               msg = {
                 height = 0.3,
-                timeout = 5000,
               },
               pager = {
                 height = 0.5,
