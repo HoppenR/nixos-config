@@ -121,6 +121,13 @@ in
     };
   };
 
+  assertions = [
+    {
+      assertion = !config.services.nginx.enable;
+      message = "something enables nginx next to Caddy; serve it through lab.endpoints instead";
+    }
+  ];
+
   services = {
     pipewire.enable = false;
   };
