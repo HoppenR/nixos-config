@@ -81,6 +81,11 @@ in
         };
       };
 
+      users = {
+        users.${cfg.user}.uid = 985;
+        groups.${cfg.group}.gid = 979;
+      };
+
       systemd = {
         tmpfiles.rules = [ "d ${appDir} 0700 ${cfg.user} ${cfg.group} - -" ];
         services = {
