@@ -5,9 +5,8 @@
 }:
 let
   cfg = config.lab.endpoints;
-  hostnamesOf =
-    exposure:
-    lib.mapAttrsToList (_: s: s.hostname) (lib.filterAttrs (_: s: s.exposure == exposure) cfg.sites);
+  hostnamesOf = pred: lib.mapAttrsToList (_: s: s.hostname) (lib.filterAttrs (_: pred) cfg.sites);
+  publicVia = ingress: s: s.exposure == "public" && s.ingress == ingress;
 in
 {
   imports = [
@@ -22,7 +21,7 @@ in
         type = lib.types.nullOr lib.types.str;
         default = null;
         example = "guest";
-        description = "lab.namespaces entry caddy-public (and the ingress) run in";
+        description = "lab.namespaces entry caddy-public (and cloudflared) run in";
       };
       listenOnVlan = lib.mkOption {
         type = lib.types.bool;
@@ -32,10 +31,21 @@ in
           (needs a direct namespace), for LAN clients.
         '';
       };
-      ingress = lib.mkOption {
-        type = lib.types.nullOr (lib.types.enum [ "cloudflare-tunnel" ]);
-        default = null;
-        description = "How internet clients reach caddy-public; null: LAN only";
+      allowedCountries = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        example = [ "SE" ];
+        description = ''
+          Port-forwarded HTTPS only from these countries (ISO codes in the RIPE NCC
+          region), enforced at the router; empty: from anywhere. Port 80 stays open
+          to all: Let's Encrypt validates from several countries.
+        '';
+      };
+      allowedPrefixes = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        example = [ "203.0.113.0/24" ];
+        description = "IPv4 prefixes allowed in addition to allowedCountries";
       };
     };
     sites = lib.mkOption {
@@ -56,6 +66,18 @@ in
                   "internal"
                 ];
                 description = "public: caddy-public, reachable from the internet; internal: caddy-internal, mgmt only";
+              };
+              ingress = lib.mkOption {
+                type = lib.types.enum [
+                  "cloudflare-tunnel"
+                  "port-forward"
+                ];
+                default = "cloudflare-tunnel";
+                description = ''
+                  public sites: how internet clients reach them. cloudflare-tunnel sites
+                  refuse direct connections from public addresses; port-forward sites get a
+                  DNS-only record following the public IP (lab.ddns).
+                '';
               };
               title = lib.mkOption {
                 type = lib.types.str;
@@ -97,12 +119,22 @@ in
     publicHostnames = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       readOnly = true;
-      default = hostnamesOf "public";
+      default = hostnamesOf (s: s.exposure == "public");
     };
     internalHostnames = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       readOnly = true;
-      default = hostnamesOf "internal";
+      default = hostnamesOf (s: s.exposure == "internal");
+    };
+    tunnelHostnames = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      readOnly = true;
+      default = hostnamesOf (publicVia "cloudflare-tunnel");
+    };
+    portForwardHostnames = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      readOnly = true;
+      default = hostnamesOf (publicVia "port-forward");
     };
   };
 }

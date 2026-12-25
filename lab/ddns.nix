@@ -13,7 +13,7 @@ in
       type = lib.types.listOf lib.types.str;
       default = [ ];
       example = [ "vpn" ];
-      description = "Names under networking.domain; DNS-only (unproxied) A records";
+      description = "Names under networking.domain (@ for the domain itself); DNS-only (unproxied) A records";
     };
   };
 
@@ -23,7 +23,9 @@ in
     services.cloudflare-dyndns = {
       enable = true;
       apiTokenFile = config.sops.secrets."cloudflare-api-token".path;
-      domains = map (n: "${n}.${config.networking.domain}") cfg.names;
+      domains = map (
+        n: if n == "@" then config.networking.domain else "${n}.${config.networking.domain}"
+      ) cfg.names;
       ipv4 = true;
       ipv6 = false;
       proxied = false;

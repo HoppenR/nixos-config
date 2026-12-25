@@ -26,13 +26,13 @@ let
         inherit hostname;
         service = "https://127.0.0.1:443";
         originRequest.originServerName = hostname;
-      }) cfg.publicHostnames
+      }) cfg.tunnelHostnames
       ++ [ { service = "http_status:503"; } ];
     }
   );
 in
 {
-  config = lib.mkIf (cfg.enable && cfg.public.ingress == "cloudflare-tunnel") {
+  config = lib.mkIf (cfg.enable && cfg.tunnelHostnames != [ ]) {
     sops = {
       secrets = {
         "cloudflare-account-tag".key = "cloudflare/account-tag";

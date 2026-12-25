@@ -83,7 +83,7 @@ in
       public = {
         namespace = "guest";
         listenOnVlan = true;
-        ingress = "cloudflare-tunnel";
+        allowedCountries = [ "SE" ];
       };
       sites = {
         "@" = {
