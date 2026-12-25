@@ -37,18 +37,12 @@ in
         default = null;
         description = "How internet clients reach caddy-public; null: LAN only";
       };
-      backendGroup = lib.mkOption {
-        type = lib.types.str;
-        readOnly = true;
-        default = "caddy-public-backends";
-        description = "caddy-public's group for backend unix sockets (mode 0660)";
-      };
     };
     sites = lib.mkOption {
       default = { };
       type = lib.types.attrsOf (
         lib.types.submodule (
-          { name, ... }:
+          { name, ... }@site:
           {
             options = {
               hostname = lib.mkOption {
@@ -73,6 +67,12 @@ in
                 type = lib.types.bool;
                 default = true;
                 description = "Show on the front page (internal sites only to mgmt clients)";
+              };
+              backendGroup = lib.mkOption {
+                type = lib.types.str;
+                readOnly = true;
+                default = "caddy-${site.config.exposure}-backends";
+                description = "Group for the site's backend unix socket (mode 0660); only the Caddy serving the site is a member";
               };
               caddyConfig = lib.mkOption {
                 type = lib.types.str;

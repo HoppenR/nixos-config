@@ -177,7 +177,7 @@ in
             requires = [ "postgresql.target" ];
             # its socket (0660) gets its primary group; nextcloud reads config.php
             serviceConfig = {
-              Group = lib.mkForce config.lab.endpoints.public.backendGroup;
+              Group = lib.mkForce config.lab.endpoints.sites."cloud".backendGroup;
               SupplementaryGroups = [ "nextcloud" ];
             };
           };
@@ -281,7 +281,7 @@ in
           pools.nextcloud.settings = {
             catch_workers_output = "yes";
             "listen.owner" = config.users.users.nextcloud.name;
-            "listen.group" = config.lab.endpoints.public.backendGroup;
+            "listen.group" = config.lab.endpoints.sites."cloud".backendGroup;
             "listen.mode" = "0660";
           };
         };

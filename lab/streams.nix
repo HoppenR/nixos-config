@@ -89,7 +89,7 @@ in
           enable = true;
           socket = {
             enable = true;
-            group = config.lab.endpoints.public.backendGroup;
+            group = config.lab.endpoints.sites."streams".backendGroup;
           };
           domain = config.networking.domain;
           environmentFile = config.sops.templates."streamserver-env".path;

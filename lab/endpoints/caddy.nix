@@ -270,8 +270,10 @@ in
       groups = {
         caddy.gid = config.ids.gids.caddy;
         caddy-public = { };
-        ${cfg.public.backendGroup}.members = [ instances.public.user ];
-      };
+      }
+      // lib.mapAttrs' (
+        name: inst: lib.nameValuePair "caddy-${name}-backends" { members = [ inst.user ]; }
+      ) instances;
     };
 
     systemd.services = lib.mapAttrs' mkService instances;

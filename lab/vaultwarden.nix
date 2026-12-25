@@ -26,7 +26,7 @@ in
           inherit port;
           listen.unix = {
             path = socketPath;
-            group = config.lab.endpoints.public.backendGroup;
+            group = config.lab.endpoints.sites."vaultwarden".backendGroup;
           };
         };
       };
