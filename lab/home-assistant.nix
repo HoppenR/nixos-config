@@ -104,6 +104,14 @@ in
       services.home-assistant = {
         enable = true;
         configDir = "/replicated/apps/home-assistant";
+        # integrations added in the UI need their Python dependencies here
+        extraComponents = [
+          "default_config"
+          "esphome"
+          "local_calendar"
+          "local_todo"
+          "met"
+        ];
         extraPackages = ps: [ ps.psycopg2 ];
         config = {
           default_config = { };
