@@ -299,15 +299,6 @@ in
           { VLAN = 30; }
         ];
       };
-      "35-br-lan-strict" = {
-        matchConfig.Name = "lan[1-3]";
-        networkConfig.Bridge = "br-lan";
-        bridgeVLANs = [
-          { VLAN = 10; }
-          { VLAN = 20; }
-          { VLAN = 30; }
-        ];
-      };
       "35-br-lan-wifi-mgmt" = {
         matchConfig.Name = "wlan_24 wlan_5";
         bridgeVLANs = [

@@ -88,6 +88,29 @@
         linkConfig.Name = "wlan_5";
       };
     };
+    # lan3 is unused: no bridge, so no VLAN on an open port
+    networks = {
+      # workstation dock: plain mgmt, so any computer works without VLAN config
+      "35-br-lan-workstation" = {
+        matchConfig.Name = "lan1";
+        networkConfig.Bridge = "br-lan";
+        bridgeVLANs = [
+          {
+            PVID = 10;
+            EgressUntagged = 10;
+          }
+        ];
+      };
+      "35-br-lan-hypervisor" = {
+        matchConfig.Name = "lan2";
+        networkConfig.Bridge = "br-lan";
+        bridgeVLANs = [
+          { VLAN = 10; }
+          { VLAN = 20; }
+          { VLAN = 30; }
+        ];
+      };
+    };
   };
 
   hardware = {

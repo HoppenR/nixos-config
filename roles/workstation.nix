@@ -145,7 +145,7 @@ in
           # mDNS
           5353
         ];
-        "vlan-mgmt" = {
+        "lan0" = {
           allowedTCPPorts = [ localsendPort ];
           allowedUDPPorts = [
             # mDNS
@@ -177,20 +177,6 @@ in
           MIIMonitorSec = "200ms";
         };
       };
-      "30-vlan-mgmt" = {
-        netdevConfig = {
-          Kind = "vlan";
-          Name = "vlan-mgmt";
-        };
-        vlanConfig.Id = 10;
-      };
-      "30-vlan-guest" = {
-        netdevConfig = {
-          Kind = "vlan";
-          Name = "vlan-guest";
-        };
-        vlanConfig.Id = 20;
-      };
     };
     networks = {
       "40-dock-lan0" = {
@@ -206,21 +192,8 @@ in
           Bond = "lan0";
         };
       };
-      "45-lan0" = {
+      "50-lan0" = {
         matchConfig.Name = "lan0";
-        vlan = [
-          "vlan-mgmt"
-          "vlan-guest"
-        ];
-        networkConfig = {
-          DHCP = false;
-          IPv6AcceptRA = false;
-          KeepConfiguration = "static";
-          LinkLocalAddressing = false;
-        };
-      };
-      "50-vlan-mgmt" = {
-        matchConfig.Name = "vlan-mgmt";
         addresses = [
           {
             Address = "${net.ip net.mgmt config.networking.hostName}/24";
@@ -265,40 +238,6 @@ in
             Gateway = net.ip6 net.mgmt gateway;
             GatewayOnLink = true;
             Metric = 10;
-          }
-        ];
-      };
-      "50-vlan-guest" = {
-        matchConfig.Name = "vlan-guest";
-        addresses = [
-          {
-            Address = "${net.ip net.guest config.networking.hostName}/24";
-            RouteMetric = 20;
-          }
-          {
-            Address = "${net.ip6 net.guest config.networking.hostName}/64";
-            RouteMetric = 20;
-          }
-        ];
-        networkConfig = {
-          DNS = [
-            (net.ip net.guest gateway)
-            (net.ip6 net.guest gateway)
-          ];
-          IPv4ReversePathFilter = "loose";
-          IPv6AcceptRA = false;
-          KeepConfiguration = "static";
-          MulticastDNS = false;
-          DNSDefaultRoute = false;
-        };
-        routes = [
-          {
-            Destination = "${net.ip net.guest gateway}/32";
-            Metric = 20;
-          }
-          {
-            Destination = "${net.ip6 net.guest gateway}/128";
-            Metric = 20;
           }
         ];
       };
