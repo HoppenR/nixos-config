@@ -55,6 +55,18 @@
           inet_interfaces = lib.mkDefault "loopback-only";
           mynetworks = [ "127.0.0.0/8" ];
 
+          # contain a compromised client: one envelope sender, few messages per hour
+          smtpd_sender_restrictions = [
+            "check_sender_access inline:{ contact@${config.networking.domain}=OK }"
+            "reject"
+          ];
+          anvil_rate_time_unit = "3600s";
+          smtpd_client_message_rate_limit = 30;
+          smtpd_client_recipient_rate_limit = 60;
+          smtpd_recipient_limit = 20;
+          # the default ($mynetworks) would exempt every client here
+          smtpd_client_event_limit_exceptions = "";
+
           mailbox_size_limit = 51200000;
           message_size_limit = 51200000;
           relayhost = [ "[smtp.protonmail.ch]:587" ];
