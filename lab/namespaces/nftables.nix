@@ -44,7 +44,12 @@ let
     "127.0.0.0/8"
     "169.254.0.0/16"
     "172.16.0.0/12"
+    "192.0.0.0/24"
+    "192.0.2.0/24"
     "192.168.0.0/16"
+    "198.18.0.0/15"
+    "198.51.100.0/24"
+    "203.0.113.0/24"
     "224.0.0.0/4"
     "240.0.0.0/4"
   ];
@@ -75,6 +80,13 @@ let
     );
   mkNftRules =
     name: opts:
+    let
+      # service ports answer the namespace's own VLAN; other sources need explicit rules
+      onVlan = lib.optionalString (lib.elem opts.uplink [
+        "direct"
+        "transit"
+      ]) "iifname \"vlan-${name}\" ";
+    in
     pkgs.writeText "nftables-${name}.conf" ''
       flush ruleset
       table inet nixos-fw {
@@ -99,10 +111,10 @@ let
           ip6 daddr fe80::/64 udp dport 546 accept comment "DHCPv6 client"
           ${lib.optionalString (
             opts.firewall.tcp != [ ]
-          ) "tcp dport { ${lib.concatStringsSep ", " (map toString opts.firewall.tcp)} } accept"}
+          ) "${onVlan}tcp dport { ${lib.concatStringsSep ", " (map toString opts.firewall.tcp)} } accept"}
           ${lib.optionalString (
             opts.firewall.udp != [ ]
-          ) "udp dport { ${lib.concatStringsSep ", " (map toString opts.firewall.udp)} } accept"}
+          ) "${onVlan}udp dport { ${lib.concatStringsSep ", " (map toString opts.firewall.udp)} } accept"}
           ${opts.firewall.extraInputRules}
         }
         chain forward {
@@ -111,7 +123,6 @@ let
         }
         chain forward-allow {
           icmpv6 type != { router-renumbering, 139 } accept
-          ct status dnat accept comment "allow port forward"
           ${opts.firewall.extraForwardRules}${mkNatForwardRules name}
         }${mkOutputChain opts}
       }${mkNatTable name}

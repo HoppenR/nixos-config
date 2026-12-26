@@ -18,10 +18,8 @@ in
   config = lib.mkIf config.lab.chrony.enable {
     lab.namespaces = {
       mgmt.firewall = {
-        udp = [
-          123 # NTP
-          323 # Chrony control
-        ];
+        # chronyc talks to chronyd on loopback only
+        udp = [ 123 ];
       };
     };
     systemd.services = {

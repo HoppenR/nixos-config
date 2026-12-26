@@ -79,6 +79,10 @@ in
         iifname "vrf-transit" oifname "veth-tr-mgmt" ip saddr ${cfg.subnet} ip daddr ${net.ip net.mgmt config.networking.hostName} meta l4proto { tcp, udp } th dport 53 accept
       '';
     };
+    # ns-mgmt's service ports answer only vlan-mgmt: peers come in over the transit leg
+    lab.namespaces.mgmt.firewall.extraInputRules = ''
+      iifname "veth-mgmt" ip saddr ${cfg.subnet} meta l4proto { tcp, udp } th dport 53 accept
+    '';
     # private_networks: else no local rewrites for peers
     services.adguardhome.settings.dns = {
       allowed_clients = [ cfg.subnet ];
@@ -110,7 +114,7 @@ in
           VRF = "vrf-transit";
           IPv4Forwarding = true;
         };
-        linkConfig.RequiredForOnline = "no";
+        linkConfig.RequiredForOnline = false;
         routingPolicyRules = [
           {
             FirewallMark = fwmark;

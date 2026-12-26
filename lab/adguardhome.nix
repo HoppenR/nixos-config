@@ -53,7 +53,7 @@ in
               547 # DHCPv6
             ];
             extraInputRules = ''
-              ip6 saddr ${net.ip6 net.mgmt client} tcp dport 443 accept
+              iifname "vlan-mgmt" ip6 saddr ${net.ip6 net.mgmt client} tcp dport 443 accept
             '';
           };
         };

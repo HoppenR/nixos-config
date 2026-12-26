@@ -218,7 +218,6 @@ in
         matchConfig.Name = "vrf-transit";
         networkConfig = {
           IPv4Forwarding = true;
-          IPv6Forwarding = true;
           IPv4ReversePathFilter = "strict";
         };
       };
@@ -231,7 +230,7 @@ in
         };
         linkConfig = {
           MACAddress = config.lab.namespaces.mgmt.gatewayMac;
-          RequiredForOnline = "no";
+          RequiredForOnline = false;
         };
         routes = [
           {
@@ -335,15 +334,14 @@ in
           Bridge = "br-lan";
         };
       };
+      # IPv4 only until the ISP offers IPv6 (every forward rule and route is IPv4)
       "40-wan" = {
         matchConfig.Name = "wan0";
         networkConfig = {
-          DHCP = true;
-          DHCPPrefixDelegation = true;
+          DHCP = "ipv4";
           IPv4Forwarding = true;
           IPv4ReversePathFilter = "strict";
-          IPv6AcceptRA = true;
-          IPv6Forwarding = true;
+          IPv6AcceptRA = false;
           IPv6SendRA = false;
           VRF = "vrf-transit";
         };
@@ -352,10 +350,6 @@ in
           UseDNS = false;
           UseHostname = false;
           UseRoutes = true;
-        };
-        dhcpV6Config = {
-          PrefixDelegationHint = "::/56";
-          UseDNS = false;
         };
       };
     };

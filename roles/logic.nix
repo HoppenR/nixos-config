@@ -26,6 +26,8 @@ in
 
   networking = {
     firewall = {
+      # a single interface (vlan-mgmt): no asymmetric paths (NixOS defaults to loose)
+      checkReversePath = "strict";
       interfaces."vlan-mgmt".allowedUDPPorts = [
         # mDNS
         5353

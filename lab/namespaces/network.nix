@@ -46,7 +46,8 @@ let
           ${ip} link set lo up
           ${ip} link set vlan-${name} up
           ${ip} addr replace ${net.ip net.${name} hostName}/24 dev vlan-${name}
-          # nodad: static address; a tentative one can't be bound (sshd in ns-mgmt)
+          # nodad: a static address; services binding it at once (e.g. sshd) would fail
+          # while duplicate address detection keeps it tentative
           ${ip} addr replace ${net.ip6 net.${name} hostName}/64 dev vlan-${name} nodad
           ${ip} neighbor replace 172.26.${toString net.${name}}.1 lladdr "${ns.gatewayMac}" dev veth-${name}
           ${sysctl} -w net.ipv4.conf.vlan-${name}.forwarding=1
