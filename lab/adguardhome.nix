@@ -191,6 +191,9 @@ in
               certificate_path = "/run/credentials/adguardhome.service/cert";
               private_key_path = "/run/credentials/adguardhome.service/key";
               strict_sni_check = true;
+              # TLS is for the UI only: no DNS-over-TLS/QUIC listeners (0 = off)
+              port_dns_over_tls = 0;
+              port_dns_over_quic = 0;
             };
           };
         };
