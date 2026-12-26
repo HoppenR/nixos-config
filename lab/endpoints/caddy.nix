@@ -51,9 +51,9 @@ let
       wants = [ ];
       global = ''
         default_bind ${mgmtAddrs}
+        # clients connect directly (no proxy in front); TCP only: no HTTP/3
         servers {
-          trusted_proxies static ${net.ip net.mgmt hostName}/32 ${net.ip6 net.mgmt hostName}/128
-          client_ip_headers X-Forwarded-For
+          protocols h1 h2
           strict_sni_host on
         }
       '';
@@ -91,17 +91,11 @@ let
         cert_issuer acme {
           disable_tlsalpn_challenge
         }
-        # clients connect directly: no forwarding headers are trusted
+        # clients connect directly (no proxy in front); TCP only: no HTTP/3
         servers {
+          protocols h1 h2
           strict_sni_host on
         }
-        ${lib.concatMapStrings (ns: ''
-          servers ${(nsCfg ns).nat.gateway}:443 {
-            trusted_proxies static ${(nsCfg ns).nat.address}/32
-            client_ip_headers X-Forwarded-For
-            strict_sni_host on
-          }
-        '') namespaceClients}
       '';
       # access log for intrusion detection (CrowdSec), apart from the journal; Caddy
       # redacts Cookie and Authorization headers. Group-readable for the reader.
@@ -268,7 +262,6 @@ in
           ${publicNs}.firewall.extraInputRules = lib.mkMerge [
             (lib.mkIf cfg.public.listenOnVlan ''
               iifname "vlan-${publicNs}" tcp dport { 80, 443 } accept
-              iifname "vlan-${publicNs}" udp dport 443 accept
             '')
             (lib.concatMapStrings (ns: ''
               iifname "nat-${ns}" ip daddr ${(nsCfg ns).nat.gateway} tcp dport 443 accept
@@ -283,11 +276,6 @@ in
         })
       ) publicSites
     );
-    boot.kernel.sysctl = {
-      "net.core.rmem_max" = lib.mkDefault 2500000;
-      "net.core.wmem_max" = lib.mkDefault 2500000;
-    };
-
     sops = {
       secrets = {
         "cloudflare-api-token".key = "cloudflare/api-token";

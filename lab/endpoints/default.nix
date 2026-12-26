@@ -100,7 +100,7 @@ in
                   public sites: nat namespaces via public.namespace that reach this site at
                   their gateway address, e.g. a service calling its own URL. Their
                   /etc/hosts maps the hostname there; caddy-public serves only this site
-                  on that address and trusts the namespace as a proxy.
+                  on that address.
                 '';
               };
             };

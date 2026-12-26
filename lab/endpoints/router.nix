@@ -25,7 +25,6 @@ let
   );
   toPublic = iif: oif: ''
     iifname "${iif}" oifname "${oif}" ip saddr { ${sources} } ip daddr ${public4} tcp dport { 80, 443 } accept
-    iifname "${iif}" oifname "${oif}" ip saddr { ${sources} } ip daddr ${public4} udp dport 443 accept
   '';
   vpnToInternal = iif: oif: ''
     iifname "${iif}" oifname "${oif}" ip saddr ${vpn.subnet} ip daddr ${net.ip net.mgmt client} tcp dport { 80, 443 } accept
@@ -90,14 +89,15 @@ in
       (lib.mkIf vpn.enable (vpnToInternal "vrf-transit" "veth-tr-mgmt"))
     ];
     lab.namespaces = {
-      # port-forwarded connections, from any source (the root namespace's firewall
-      # lets DNATed connections through: NixOS's "ct status dnat accept")
-      ${ns}.firewall.extraForwardRules = lib.mkMerge [
-        (toPublic "veth-${ns}" "vlan-${ns}")
-        (lib.mkIf portForward ''
-          iifname "veth-${ns}" oifname "vlan-${ns}" ip daddr ${public4} tcp dport { 80, 443 } accept
-        '')
-      ];
+      # with port forwarding from any source: the root namespace only routes mgmt/VPN
+      # and DNATed connections (NixOS's "ct status dnat accept") here
+      ${ns}.firewall.extraForwardRules =
+        if portForward then
+          ''
+            iifname "veth-${ns}" oifname "vlan-${ns}" ip daddr ${public4} tcp dport { 80, 443 } accept
+          ''
+        else
+          toPublic "veth-${ns}" "vlan-${ns}";
       mgmt.firewall.extraForwardRules = lib.mkIf vpn.enable (vpnToInternal "veth-mgmt" "vlan-mgmt");
     };
 
@@ -189,9 +189,6 @@ in
 
     services.dnsmasq.settings = lib.mkIf config.lab.dnsmasq.enable {
       host-record = map (n: "${n},${public4},${public6}") endpoints.publicHostnames;
-      # HTTPS record (1 . alpn="h3,h2"): guests may use HTTP/3, which caddy-public
-      # serves on the LAN
-      dns-rr = map (n: "${n},65,00010000010006026833026832") endpoints.publicHostnames;
     };
   };
 }
