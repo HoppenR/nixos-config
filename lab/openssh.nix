@@ -43,6 +43,9 @@
         };
       }
       (lib.mkIf (!config.lab.openssh.namespace) {
+        # sshd listens on the mgmt addresses only; the firewall says the same
+        services.openssh.openFirewall = false;
+        networking.firewall.interfaces."vlan-mgmt".allowedTCPPorts = [ 22 ];
         # the listen addresses must exist and be past IPv6 DAD (bind fails on
         # tentative addresses); networkd's "configured" state guarantees both
         systemd.services.sshd = {
