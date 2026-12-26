@@ -32,9 +32,8 @@ let
 
   # port forwarding: wan0 tcp 80/443 to caddy-public, 443 only from allowedCountries
   portForward = endpoints.publicHostnames != [ ];
-  inherit (endpoints.public) allowedCountries allowedPrefixes;
-  geoip = allowedCountries != [ ];
-  filtered = geoip || allowedPrefixes != [ ];
+  inherit (endpoints.public) allowedCountries;
+  geoip = portForward && allowedCountries != [ ];
   geoipDir = "/var/lib/endpoints-geoip";
   mgmtNs = config.lab.namespaces.mgmt;
   geoipUpdate = pkgs.writeShellApplication {
@@ -78,10 +77,6 @@ in
   config = lib.mkIf (rel.isActive && rel.isHost) {
     assertions = [
       { assertion = builtins.length rel.clients == 1; }
-      {
-        assertion = endpoints.publicHostnames != [ ] -> endpoints.public.listenOnVlan;
-        message = "lab.endpoints on ${client}: public sites are routed to its VLAN address, set public.listenOnVlan";
-      }
     ];
 
     networking.firewall.extraForwardRules = lib.mkMerge [
@@ -101,7 +96,7 @@ in
       mgmt.firewall.extraForwardRules = lib.mkIf vpn.enable (vpnToInternal "veth-mgmt" "vlan-mgmt");
     };
 
-    networking.nftables.tables.endpoints = lib.mkIf (portForward || filtered) {
+    networking.nftables.tables.endpoints = lib.mkIf portForward {
       family = "ip";
       content = ''
         ${lib.optionalString geoip ''
@@ -113,30 +108,11 @@ in
             include "${geoipDir}/*.nft"
           }
         ''}
-        ${lib.optionalString (allowedPrefixes != [ ]) ''
-          set allow_extra {
-            type ipv4_addr
-            flags interval
-            auto-merge
-            elements = { ${lib.concatStringsSep ", " allowedPrefixes} }
-          }
-        ''}
-        ${lib.optionalString portForward ''
-          chain prerouting {
-            type nat hook prerouting priority dstnat; policy accept;
-            iifname "wan0" tcp dport 80 counter dnat to ${public4}
-            ${
-              if filtered then
-                lib.concatMapStrings (set: ''
-                  iifname "wan0" tcp dport 443 ip saddr @${set} counter dnat to ${public4}
-                '') (lib.optional geoip "geo_allow" ++ lib.optional (allowedPrefixes != [ ]) "allow_extra")
-              else
-                ''
-                  iifname "wan0" tcp dport 443 counter dnat to ${public4}
-                ''
-            }
-          }
-        ''}
+        chain prerouting {
+          type nat hook prerouting priority dstnat; policy accept;
+          iifname "wan0" tcp dport 80 counter dnat to ${public4}
+          iifname "wan0" tcp dport 443 ${lib.optionalString geoip "ip saddr @geo_allow "}counter dnat to ${public4}
+        }
       '';
     };
 

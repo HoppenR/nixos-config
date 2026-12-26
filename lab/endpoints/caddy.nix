@@ -17,19 +17,19 @@ let
 
   mgmtAddrs = "${net.ip net.mgmt hostName} ${net.ip6 net.mgmt hostName}";
   publicNs = cfg.public.namespace;
-  publicAddrs = "127.0.0.1 ::1${lib.optionalString cfg.public.listenOnVlan " ${net.ip net.${publicNs} hostName} ${net.ip6 net.${publicNs} hostName}"}";
+  # the address on the public namespace's VLAN: LAN clients and the port forward
+  publicAddrs =
+    lib.optionalString (publicNs != null)
+      "${net.ip net.${publicNs} hostName} ${net.ip6 net.${publicNs} hostName}";
   nsCfg = ns: config.lab.namespaces.${ns};
-  namespaceClients = lib.unique (lib.concatMap (s: s.namespaceClients) publicSites);
 
   site =
     {
       tls,
-      bind,
       log,
     }:
     s: ''
       ${s.hostname} {
-        ${bind s}
         ${tls}
         ${log}
         header {
@@ -73,7 +73,6 @@ let
         }
       '';
       tls = "import tls_dns";
-      bind = _: "";
       log = "";
       logsDirectory = null;
     };
@@ -83,7 +82,7 @@ let
       namespace = publicNs;
       sites = publicSites;
       environmentFile = null;
-      wants = map (ns: (nsCfg ns).setupUnit) namespaceClients;
+      wants = [ ];
       global = ''
         default_bind ${publicAddrs}
         # HTTP-01 only: 443 may be country-filtered at the router, and Let's Encrypt
@@ -128,10 +127,6 @@ let
         }
       '';
       log = "import access_log";
-      bind =
-        s:
-        lib.optionalString (s.namespaceClients != [ ])
-          "bind ${publicAddrs} ${toString (map (ns: (nsCfg ns).nat.gateway) s.namespaceClients)}";
     };
   };
 
@@ -149,7 +144,6 @@ let
         ${lib.concatMapStrings (site {
           inherit (inst)
             tls
-            bind
             log
             ;
         }) inst.sites}
@@ -225,30 +219,14 @@ in
   config = lib.mkIf cfg.enable {
     assertions = [
       {
-        assertion = publicSites != [ ] -> publicNs != null;
-        message = "lab.endpoints: public sites need public.namespace";
+        assertion = publicSites != [ ] -> publicNs != null && (nsCfg publicNs).uplink == "direct";
+        message = "lab.endpoints: public sites need a direct public.namespace (caddy-public listens on its VLAN address)";
       }
       {
         assertion = publicSites != [ ] -> config.lab.ddns.enable;
         message = "lab.endpoints: public sites need lab.ddns for their DNS records";
       }
-      {
-        assertion = cfg.public.listenOnVlan -> publicNs != null && (nsCfg publicNs).uplink == "direct";
-        message = "lab.endpoints.public.listenOnVlan needs a direct public.namespace";
-      }
-    ]
-    ++ lib.concatMap (
-      s:
-      map (ns: {
-        assertion =
-          s.exposure == "public"
-          && config.lab.namespaces ? ${ns}
-          && (nsCfg ns).enable
-          && (nsCfg ns).uplink == "nat"
-          && (nsCfg ns).nat.via == publicNs;
-        message = "${s.hostname}: namespaceClients needs a public site, and \"${ns}\" a nat namespace via public.namespace (${toString publicNs})";
-      }) s.namespaceClients
-    ) (lib.attrValues cfg.sites);
+    ];
 
     lab.ddns.names = lib.attrNames (lib.filterAttrs (_: s: s.exposure == "public") cfg.sites);
 
@@ -256,26 +234,11 @@ in
       80
       443
     ];
-    lab.namespaces = lib.mkMerge (
-      [
-        (lib.mkIf (publicNs != null) {
-          ${publicNs}.firewall.extraInputRules = lib.mkMerge [
-            (lib.mkIf cfg.public.listenOnVlan ''
-              iifname "vlan-${publicNs}" tcp dport { 80, 443 } accept
-            '')
-            (lib.concatMapStrings (ns: ''
-              iifname "nat-${ns}" ip daddr ${(nsCfg ns).nat.gateway} tcp dport 443 accept
-            '') namespaceClients)
-          ];
-        })
-      ]
-      ++ map (
-        s:
-        lib.genAttrs s.namespaceClients (ns: {
-          extraHosts = "${(nsCfg ns).nat.gateway} ${s.hostname}";
-        })
-      ) publicSites
-    );
+    lab.namespaces = lib.mkIf (publicNs != null) {
+      ${publicNs}.firewall.extraInputRules = ''
+        iifname "vlan-${publicNs}" tcp dport { 80, 443 } accept
+      '';
+    };
     sops = {
       secrets = {
         "cloudflare-api-token".key = "cloudflare/api-token";

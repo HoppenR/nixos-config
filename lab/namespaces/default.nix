@@ -74,18 +74,6 @@ in
                 default = 1;
                 description = "nat: unique per namespace, selects the veth subnet 10.254.<id>.0/30";
               };
-              gateway = lib.mkOption {
-                type = lib.types.str;
-                readOnly = true;
-                default = "10.254.${toString ns.nat.id}.1";
-                description = "nat: address of nat-${name} in nat.via, this namespace's gateway";
-              };
-              address = lib.mkOption {
-                type = lib.types.str;
-                readOnly = true;
-                default = "10.254.${toString ns.nat.id}.2";
-                description = "nat: this namespace's address on its uplink";
-              };
             };
             search = lib.mkOption {
               type = lib.types.bool;

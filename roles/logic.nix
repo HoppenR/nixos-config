@@ -85,7 +85,6 @@ in
       enable = true;
       public = {
         namespace = "guest";
-        listenOnVlan = true;
         allowedCountries = [ "SE" ];
       };
       sites = {

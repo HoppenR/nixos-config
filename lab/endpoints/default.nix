@@ -19,15 +19,7 @@ in
         type = lib.types.nullOr lib.types.str;
         default = null;
         example = "guest";
-        description = "lab.namespaces entry caddy-public runs in";
-      };
-      listenOnVlan = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = ''
-          Also serve the public sites on this host's address on vlan-<namespace>
-          (needs a direct namespace), for LAN clients.
-        '';
+        description = "lab.namespaces entry (direct uplink) caddy-public runs in; it listens on that VLAN";
       };
       accessLog = lib.mkOption {
         type = lib.types.str;
@@ -44,12 +36,6 @@ in
           region), enforced at the router; empty: from anywhere. Port 80 stays open
           to all: Let's Encrypt validates from several countries.
         '';
-      };
-      allowedPrefixes = lib.mkOption {
-        type = lib.types.listOf lib.types.str;
-        default = [ ];
-        example = [ "203.0.113.0/24" ];
-        description = "IPv4 prefixes allowed in addition to allowedCountries";
       };
     };
     sites = lib.mkOption {
@@ -91,17 +77,6 @@ in
               caddyConfig = lib.mkOption {
                 type = lib.types.str;
                 description = "The Caddy site block's body";
-              };
-              namespaceClients = lib.mkOption {
-                type = lib.types.listOf lib.types.str;
-                default = [ ];
-                example = [ "myapp" ];
-                description = ''
-                  public sites: nat namespaces via public.namespace that reach this site at
-                  their gateway address, e.g. a service calling its own URL. Their
-                  /etc/hosts maps the hostname there; caddy-public serves only this site
-                  on that address.
-                '';
               };
             };
           }
