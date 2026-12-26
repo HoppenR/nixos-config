@@ -6,12 +6,10 @@
 let
   cfg = config.lab.endpoints;
   hostnamesOf = pred: lib.mapAttrsToList (_: s: s.hostname) (lib.filterAttrs (_: pred) cfg.sites);
-  publicVia = ingress: s: s.exposure == "public" && s.ingress == ingress;
 in
 {
   imports = [
     ./caddy.nix
-    ./cloudflared.nix
     ./router.nix
   ];
   options.lab.endpoints = {
@@ -21,7 +19,7 @@ in
         type = lib.types.nullOr lib.types.str;
         default = null;
         example = "guest";
-        description = "lab.namespaces entry caddy-public (and cloudflared) run in";
+        description = "lab.namespaces entry caddy-public runs in";
       };
       listenOnVlan = lib.mkOption {
         type = lib.types.bool;
@@ -73,18 +71,6 @@ in
                 ];
                 description = "public: caddy-public, reachable from the internet; internal: caddy-internal, mgmt only";
               };
-              ingress = lib.mkOption {
-                type = lib.types.enum [
-                  "cloudflare-tunnel"
-                  "port-forward"
-                ];
-                default = "cloudflare-tunnel";
-                description = ''
-                  public sites: how internet clients reach them. cloudflare-tunnel sites
-                  refuse direct connections from public addresses; port-forward sites get a
-                  DNS-only record following the public IP (lab.ddns).
-                '';
-              };
               title = lib.mkOption {
                 type = lib.types.str;
                 default = if name == "@" then config.networking.domain else lib.toSentenceCase name;
@@ -131,16 +117,6 @@ in
       type = lib.types.listOf lib.types.str;
       readOnly = true;
       default = hostnamesOf (s: s.exposure == "internal");
-    };
-    tunnelHostnames = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      readOnly = true;
-      default = hostnamesOf (publicVia "cloudflare-tunnel");
-    };
-    portForwardHostnames = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      readOnly = true;
-      default = hostnamesOf (publicVia "port-forward");
     };
   };
 }

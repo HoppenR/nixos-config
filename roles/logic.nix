@@ -91,8 +91,8 @@ in
           exposure = "public";
           listed = false;
           # mgmt and VPN clients. client_ip can't be faked: guests are rp-filtered at
-          # bifrost, WireGuard pins each peer's address, and cloudflared's
-          # CF-Connecting-IP is only trusted from loopback
+          # bifrost, WireGuard pins each peer's address, and caddy-public trusts no
+          # forwarding headers
           caddyConfig = ''
             @mgmt client_ip ${net.subnet net.mgmt top} ${net.subnet6 net.mgmt top} ${net.subnet net.vpn top}
             vars public_sites "${frontpageSites "public"}"

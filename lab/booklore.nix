@@ -34,8 +34,6 @@ in
         endpoints.sites."booklore" = {
           title = "Grimmory";
           exposure = "public";
-          # uploads over Cloudflare's 100 MB request limit
-          ingress = "port-forward";
           caddyConfig = "reverse_proxy 127.0.0.1:${toString config.lab.booklore.port}";
         };
         mysql = {

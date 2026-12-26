@@ -277,13 +277,6 @@ in
       withUWSM = true;
     };
     steam.enable = true;
-    ssh = {
-      extraConfig = ''
-        Host ssh.${config.networking.domain}
-          User mainuser
-          ProxyCommand ${lib.getExe pkgs.cloudflared} access ssh --hostname %h
-      '';
-    };
   };
 
   security = {

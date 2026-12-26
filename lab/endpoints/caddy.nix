@@ -14,7 +14,6 @@ let
   };
   sitesOf = exposure: lib.filter (s: s.exposure == exposure) (lib.attrValues cfg.sites);
   publicSites = sitesOf "public";
-  tunnel = cfg.tunnelHostnames != [ ];
 
   mgmtAddrs = "${net.ip net.mgmt hostName} ${net.ip6 net.mgmt hostName}";
   publicNs = cfg.public.namespace;
@@ -26,7 +25,6 @@ let
     {
       tls,
       bind,
-      body,
       log,
     }:
     s: ''
@@ -38,7 +36,7 @@ let
           Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
           defer
         }
-        ${body s}
+        ${s.caddyConfig}
       }
     '';
 
@@ -76,7 +74,6 @@ let
       '';
       tls = "import tls_dns";
       bind = _: "";
-      body = s: s.caddyConfig;
       log = "";
       logsDirectory = null;
     };
@@ -94,9 +91,8 @@ let
         cert_issuer acme {
           disable_tlsalpn_challenge
         }
+        # clients connect directly: no forwarding headers are trusted
         servers {
-          trusted_proxies static 127.0.0.1/32 ::1/128
-          client_ip_headers ${lib.optionalString tunnel "CF-Connecting-IP "}X-Forwarded-For
           strict_sni_host on
         }
         ${lib.concatMapStrings (ns: ''
@@ -142,22 +138,6 @@ let
         s:
         lib.optionalString (s.namespaceClients != [ ])
           "bind ${publicAddrs} ${toString (map (ns: (nsCfg ns).nat.gateway) s.namespaceClients)}";
-      # tunnel sites behind Cloudflare's WAF: refuse anyone reaching caddy-public directly
-      # from a public address (the port forward); remote_ip is the TCP peer, not a header
-      body =
-        s:
-        if s.ingress == "cloudflare-tunnel" then
-          ''
-            @direct not remote_ip private_ranges
-            handle @direct {
-              abort
-            }
-            handle {
-              ${s.caddyConfig}
-            }
-          ''
-        else
-          s.caddyConfig;
     };
   };
 
@@ -176,7 +156,6 @@ let
           inherit (inst)
             tls
             bind
-            body
             log
             ;
         }) inst.sites}
@@ -256,8 +235,8 @@ in
         message = "lab.endpoints: public sites need public.namespace";
       }
       {
-        assertion = cfg.portForwardHostnames != [ ] -> config.lab.ddns.enable;
-        message = "lab.endpoints: port-forward sites need lab.ddns for their DNS records";
+        assertion = publicSites != [ ] -> config.lab.ddns.enable;
+        message = "lab.endpoints: public sites need lab.ddns for their DNS records";
       }
       {
         assertion = cfg.public.listenOnVlan -> publicNs != null && (nsCfg publicNs).uplink == "direct";
@@ -277,9 +256,7 @@ in
       }) s.namespaceClients
     ) (lib.attrValues cfg.sites);
 
-    lab.ddns.names = lib.attrNames (
-      lib.filterAttrs (_: s: s.exposure == "public" && s.ingress == "port-forward") cfg.sites
-    );
+    lab.ddns.names = lib.attrNames (lib.filterAttrs (_: s: s.exposure == "public") cfg.sites);
 
     networking.firewall.interfaces."vlan-mgmt".allowedTCPPorts = [
       80

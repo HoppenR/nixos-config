@@ -74,7 +74,7 @@ in
           "crowdsecurity/base-http-scenarios"
           "crowdsecurity/http-cve"
         ];
-        # private ranges (LAN, VPN, the tunnel's loopback) are never banned
+        # private ranges (LAN, VPN) are never banned
         parsers = [ "crowdsecurity/whitelists" ];
       };
       # 6060 (its default) is Grimmory's port in the same namespace

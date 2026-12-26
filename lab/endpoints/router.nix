@@ -32,7 +32,7 @@ let
   '';
 
   # port forwarding: wan0 tcp 80/443 to caddy-public, 443 only from allowedCountries
-  portForward = endpoints.portForwardHostnames != [ ];
+  portForward = endpoints.publicHostnames != [ ];
   inherit (endpoints.public) allowedCountries allowedPrefixes;
   geoip = allowedCountries != [ ];
   filtered = geoip || allowedPrefixes != [ ];
@@ -189,8 +189,8 @@ in
 
     services.dnsmasq.settings = lib.mkIf config.lab.dnsmasq.enable {
       host-record = map (n: "${n},${public4},${public6}") endpoints.publicHostnames;
-      # Our own HTTPS record (1 . alpn="h3,h2"): the upstream one carries
-      # Cloudflare's ECH config, which caddy-public can't use
+      # HTTPS record (1 . alpn="h3,h2"): guests may use HTTP/3, which caddy-public
+      # serves on the LAN
       dns-rr = map (n: "${n},65,00010000010006026833026832") endpoints.publicHostnames;
     };
   };
