@@ -110,7 +110,6 @@ in
           "esphome"
           "local_calendar"
           "local_todo"
-          "met"
         ];
         extraPackages = ps: [ ps.psycopg2 ];
         config = {
