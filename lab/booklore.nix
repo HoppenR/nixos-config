@@ -31,7 +31,7 @@ in
     })
     (lib.mkIf config.lab.booklore.enable {
       lab = {
-        endpoints.sites."booklore" = {
+        endpoints.sites."books" = {
           title = "Grimmory";
           exposure = "public";
           caddyConfig = "reverse_proxy 127.0.0.1:${toString config.lab.booklore.port}";
@@ -132,7 +132,7 @@ in
           config.sops.templates."booklore-env".path
         ];
         environment = {
-          APP_CORS_ALLOWED_ORIGINS = "https://booklore.${config.networking.domain}";
+          APP_CORS_ALLOWED_ORIGINS = "https://${config.lab.endpoints.sites."books".hostname}";
           BOOKLORE_PORT = toString config.lab.booklore.port;
           DATABASE_URL = "jdbc:mariadb://127.0.0.1:${toString mysqlPort}/booklore";
           DATABASE_USERNAME = "booklore";
