@@ -139,6 +139,7 @@ in
             unitConfig.RequiresMountsFor = [ cfg.configDir ];
             after = [ "rclone-home-assistant.service" ];
             wants = [ "rclone-home-assistant.service" ];
+            requires = [ "postgresql.target" ];
             preStart = lib.mkBefore ''
               ln -sfn ${config.sops.templates."home-assistant-secrets".path} "${cfg.configDir}/secrets.yaml"
               install -D -m 0600 ${httpStore} "${cfg.configDir}/.storage/http"
