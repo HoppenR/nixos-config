@@ -2,18 +2,18 @@
   config,
   lib,
   pkgs,
+  devices,
+  inventory,
   ...
 }:
 let
   port = 6052;
   hostname = "esphome.${config.networking.domain}";
   stateDir = "/var/lib/esphome";
-  # device configs from the repo: lab/esphome/devices/<name>.yaml
-  devices = map (lib.removeSuffix ".yaml") (
-    lib.attrNames (
-      lib.filterAttrs (f: t: t == "regular" && lib.hasSuffix ".yaml" f) (builtins.readDir ./devices)
-    )
-  );
+  # the ESPHome devices of this host's topology (devices/<name>/esphome.yaml)
+  site = inventory.${config.networking.hostName}.topology;
+  esphomeDevices = lib.filterAttrs (_: d: d.topology == site && d ? esphome) devices;
+  names = lib.attrNames esphomeDevices;
   secretName = d: "${lib.replaceStrings [ "-" ] [ "_" ] d}_api_key";
   # shared by every device
   # a device sets substitutions name/friendly_name and its api key
@@ -43,7 +43,7 @@ let
   wrapper =
     d:
     pkgs.writeText "${d}.yaml" ''
-      # The device's config comes from the repo (lab/esphome/devices/${d}.yaml)
+      # The device's config comes from the repo (devices/${d}/esphome.yaml)
       # Additions below are merged over it
       # list entries by id: `- id: !extend <id>` (its lists are appended), `!remove <id>`.
       packages:
@@ -68,7 +68,7 @@ in
         "esphome-wifi-password".key = "wifi/iot-password";
       }
       // lib.listToAttrs (
-        map (d: lib.nameValuePair "esphome-${d}-api-key" { key = "esphome/${d}-api-key"; }) devices
+        map (d: lib.nameValuePair "esphome-${d}-api-key" { key = "esphome/${d}-api-key"; }) names
       );
       templates = {
         "esphome-env" = {
@@ -88,7 +88,7 @@ in
           ''
           + lib.concatMapStrings (d: ''
             ${secretName d}: "${config.sops.placeholder."esphome-${d}-api-key"}"
-          '') devices;
+          '') names;
         };
       };
     };
@@ -103,10 +103,10 @@ in
       "L+ ${stateDir}/nix/secrets.yaml - - - - ${stateDir}/secrets.yaml"
     ]
     ++ lib.concatMap (d: [
-      "L+ ${stateDir}/nix/${d}.yaml - - - - ${./devices + "/${d}.yaml"}"
+      "L+ ${stateDir}/nix/${d}.yaml - - - - ${esphomeDevices.${d}.esphome}"
       "C ${stateDir}/${d}.yaml - - - - ${wrapper d}"
       "z ${stateDir}/${d}.yaml 0640 esphome esphome - -"
-    ]) devices;
+    ]) names;
 
     systemd.services.esphome = {
       environment = {

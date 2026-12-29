@@ -4,6 +4,7 @@
   config,
   lib,
   pkgs,
+  devices,
   inventory,
   topology,
   net,
@@ -15,15 +16,25 @@ let
   rel = relations.iot;
   ns = config.lab.namespaces.iot;
   hostName = config.networking.hostName;
-  top = topology.${inventory.${hostName}.topology};
+  site = inventory.${hostName}.topology;
+  top = topology.${site};
   gateway = net.ip net.iot hostName;
   subnet = net.subnet net.iot top;
   deviceIp = d: "${top.ipBase}.${toString net.iot}.${toString d.id}";
   controllers = lib.concatMapStringsSep ", " (h: net.ip net.mgmt h) rel.clients;
-  ports = lib.concatMapStringsSep ", " toString cfg.controllerPorts;
-  # ping: ESPHome's device builder uses it to show whether a device is online
+  # each device only on its own ports; ping to all: ESPHome's device builder uses it to
+  # show whether a device is online
   controllersToDevices = iif: oif: ''
-    iifname "${iif}" oifname "${oif}" ip saddr { ${controllers} } ip daddr ${subnet} tcp dport { ${ports} } accept
+    ${lib.concatStrings (
+      lib.mapAttrsToList (
+        _: d:
+        lib.optionalString (d.ports != [ ]) ''
+          iifname "${iif}" oifname "${oif}" ip saddr { ${controllers} } ip daddr ${deviceIp d} tcp dport { ${
+            lib.concatMapStringsSep ", " toString d.ports
+          } } accept
+        ''
+      ) cfg.devices
+    )}
     iifname "${iif}" oifname "${oif}" ip saddr { ${controllers} } ip daddr ${subnet} icmp type echo-request accept
   '';
 
@@ -50,26 +61,39 @@ in
   options.lab.iot = {
     enable = lib.mkEnableOption "the IoT VLAN on the router";
     devices = lib.mkOption {
-      default = { };
+      readOnly = true;
+      default = lib.filterAttrs (_: d: d.topology == site) devices;
+      defaultText = lib.literalMD "the devices in `devices/` of this host's topology";
       description = "IoT devices: fixed address <ipBase>.<iot>.<id>, DNS <name>.iot.<domain> for mgmt";
       type = lib.types.attrsOf (
-        lib.types.submodule {
-          options = {
-            mac = lib.mkOption { type = lib.types.strMatching "([0-9a-f]{2}:){5}[0-9a-f]{2}"; };
-            id = lib.mkOption {
-              type = lib.types.ints.between 2 199;
-              description = "Last octet (200-249 is the pool for undeclared devices)";
+        lib.types.submodule (
+          { config, ... }:
+          {
+            options = {
+              topology = lib.mkOption { type = lib.types.str; };
+              mac = lib.mkOption { type = lib.types.strMatching "([0-9a-f]{2}:){5}[0-9a-f]{2}"; };
+              id = lib.mkOption {
+                type = lib.types.ints.between 2 199;
+                description = "Last octet (200-249 is the pool for undeclared devices)";
+              };
+              esphome = lib.mkOption {
+                type = lib.types.nullOr lib.types.path;
+                default = null;
+                description = "The device's ESPHome config (devices/<name>/esphome.yaml)";
+              };
+              ports = lib.mkOption {
+                type = lib.types.listOf lib.types.port;
+                default = lib.optionals (config.esphome != null) [
+                  6053 # ESPHome native API
+                  3232 # ESP32 OTA
+                ];
+                defaultText = lib.literalMD "the ESPHome ports for ESPHome devices, else none";
+                description = "TCP ports the controllers may connect to on this device";
+              };
             };
-          };
-        }
+          }
+        )
       );
-    };
-    controllerPorts = lib.mkOption {
-      type = lib.types.listOf lib.types.port;
-      default = [
-        6053 # ESPHome native API
-        3232 # ESP32 OTA
-      ];
     };
   };
 

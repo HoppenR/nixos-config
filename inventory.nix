@@ -1,3 +1,6 @@
+# Machines: hosts on the LAN planes (mgmt, and guest leases for those with a MAC); `id` is
+# the last octet on every VLAN (net.ip net.<vlan> <host>), and code iterates over all
+# entries (mgmt DNS, guest DHCP, id uniqueness). IoT devices are not machines: devices/.
 {
   bifrost = {
     admins = [ "christoffer" ];

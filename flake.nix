@@ -43,12 +43,14 @@
   outputs =
     { nixpkgs, ... }@inputs:
     let
+      devices = import ./devices;
       identities = import ./identities.nix;
       inventory = import ./inventory.nix;
       system = "x86_64-linux";
       topology = import ./topology.nix;
       specialArgs = {
         inherit
+          devices
           identities
           inputs
           inventory
