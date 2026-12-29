@@ -103,13 +103,13 @@ in
         podman = {
           user = "booklore";
         };
-        image = "ghcr.io/grimmory-tools/grimmory:latest";
+        # pinned; follows :latest (bumped by hand)
+        image = "ghcr.io/grimmory-tools/grimmory@sha256:aab055e8fe7ab34d5821b7ab3ad7b2b118f9aa8dfdd7e74764f9ea3aa35cc241";
         volumes = [
           "/replicated/apps/booklore/remote/bookdrop:/bookdrop"
           "/replicated/apps/booklore/remote/books:/books"
           "/replicated/apps/booklore/remote/data:/app/data"
         ];
-        pull = "newer";
         extraOptions = [
           "--network=pasta:${
             lib.concatStringsSep "," (

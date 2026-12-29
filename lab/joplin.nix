@@ -83,12 +83,12 @@ in
         podman = {
           user = "joplin";
         };
-        image = "docker.io/joplin/server:latest";
+        # pinned; follows :latest (bumped by hand)
+        image = "docker.io/joplin/server@sha256:389203934a6cd710742db0d760be0a71e0fe18777a7f6851dd6bfca6372fb232";
         volumes = [
           "/run/postgresql:/run/postgresql"
           "/replicated/apps/joplin/remote:/app/storage"
         ];
-        pull = "newer";
         environmentFiles = [ config.sops.templates."joplin-env".path ];
         extraOptions = [
           "--network=pasta:${
