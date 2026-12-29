@@ -67,6 +67,55 @@ let
   top = topology.${machine.topology};
   inherit (top) gateway;
   localsendPort = 53317;
+
+  # nrs <host> [action] [nixos-rebuild options]: build with nom, then activate here or on
+  # the host over SSH (the build is done by then, so nom never hides the sudo prompt)
+  hosts = lib.attrNames inputs.self.nixosConfigurations;
+  actions = [
+    "switch"
+    "boot"
+    "test"
+    "dry-activate"
+    "build"
+  ];
+  nrs = pkgs.writeShellApplication {
+    name = "nrs";
+    runtimeInputs = [ pkgs.nix-output-monitor ];
+    text = ''
+      flake=/persist/nixos
+      if [ $# -lt 1 ]; then
+        echo "usage: nrs <${lib.concatStringsSep "|" hosts}> [${lib.concatStringsSep "|" actions}] [nixos-rebuild options]" >&2
+        exit 1
+      fi
+      host=$1
+      shift
+      case "$host" in
+        ${lib.concatStringsSep "|" hosts}) ;;
+        *)
+          echo "nrs: unknown host $host" >&2
+          exit 1
+          ;;
+      esac
+      action=switch
+      case "''${1:-}" in
+        ${lib.concatStringsSep "|" actions})
+          action=$1
+          shift
+          ;;
+      esac
+      nom build --no-link "$flake#nixosConfigurations.$host.config.system.build.toplevel"
+      [ "$action" != build ] || exit 0
+      if [ "$host" = ${config.networking.hostName} ]; then
+        exec nixos-rebuild "$action" --flake "$flake#$host" --sudo "$@"
+      fi
+      exec nixos-rebuild "$action" --flake "$flake#$host" --target-host "mainuser@$host" \
+        --sudo --ask-sudo-password "$@"
+    '';
+  };
+  nrsCompletion = pkgs.writeTextDir "share/zsh/site-functions/_nrs" ''
+    #compdef nrs
+    _arguments '1:host:(${toString hosts})' '2:action:(${toString actions})'
+  '';
 in
 {
   imports = [
@@ -105,6 +154,8 @@ in
 
   environment.systemPackages = builtins.attrValues {
     inherit
+      nrs
+      nrsCompletion
       run-pi-sandbox
       ;
     inherit (pkgs)
