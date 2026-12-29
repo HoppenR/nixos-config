@@ -7,6 +7,7 @@
 }:
 let
   rel = relations.rcloneMounts;
+  pin = config.lab.pins.joplin-server;
   ns = config.lab.namespaces.guest;
   joplinPort = config.virtualisation.oci-containers.containers."joplin-server".environment.APP_PORT;
 in
@@ -26,6 +27,11 @@ in
     })
     (lib.mkIf config.lab.joplin.enable {
       lab = {
+        pins.joplin-server = {
+          oci = "docker.io/joplin/server";
+          current = "sha256:389203934a6cd710742db0d760be0a71e0fe18777a7f6851dd6bfca6372fb232";
+          update = "new digest as current (check the release notes)";
+        };
         endpoints.sites."joplin" = {
           exposure = "public";
           caddyConfig = "reverse_proxy 127.0.0.1:${joplinPort}";
@@ -83,8 +89,7 @@ in
         podman = {
           user = "joplin";
         };
-        # pinned; follows :latest (bumped by hand)
-        image = "docker.io/joplin/server@sha256:389203934a6cd710742db0d760be0a71e0fe18777a7f6851dd6bfca6372fb232";
+        image = "${pin.oci}@${pin.current}";
         volumes = [
           "/run/postgresql:/run/postgresql"
           "/replicated/apps/joplin/remote:/app/storage"

@@ -7,6 +7,7 @@
 }:
 let
   rel = relations.rcloneMounts;
+  pin = config.lab.pins.grimmory;
   ns = config.lab.namespaces.guest;
   mysqlPort = config.services.mysql.settings.mysqld.port;
 in
@@ -31,6 +32,11 @@ in
     })
     (lib.mkIf config.lab.booklore.enable {
       lab = {
+        pins.grimmory = {
+          oci = "ghcr.io/grimmory-tools/grimmory";
+          current = "sha256:aab055e8fe7ab34d5821b7ab3ad7b2b118f9aa8dfdd7e74764f9ea3aa35cc241";
+          update = "new digest as current (check the release notes)";
+        };
         endpoints.sites."books" = {
           title = "Grimmory";
           exposure = "public";
@@ -103,8 +109,7 @@ in
         podman = {
           user = "booklore";
         };
-        # pinned; follows :latest (bumped by hand)
-        image = "ghcr.io/grimmory-tools/grimmory@sha256:aab055e8fe7ab34d5821b7ab3ad7b2b118f9aa8dfdd7e74764f9ea3aa35cc241";
+        image = "${pin.oci}@${pin.current}";
         volumes = [
           "/replicated/apps/booklore/remote/bookdrop:/bookdrop"
           "/replicated/apps/booklore/remote/books:/books"

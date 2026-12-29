@@ -10,10 +10,15 @@
   };
 
   config = lib.mkIf config.lab.mysql.enable {
+    lab.pins.mariadb = {
+      current = lib.versions.majorMinor config.services.mysql.package.version;
+      latest = lib.versions.majorMinor pkgs.mariadb.version;
+      update = "major upgrade with mariadb-upgrade";
+    };
+
     services = {
       mysql = {
         enable = true;
-        # TODO: update?
         package = pkgs.mariadb_114;
         dataDir = "/replicated/db/mariadb";
         settings.mysqld = {

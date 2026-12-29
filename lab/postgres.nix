@@ -27,6 +27,12 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    lab.pins.postgresql = {
+      current = lib.versions.major config.services.postgresql.package.version;
+      latest = lib.versions.major pkgs.postgresql.version;
+      update = "major upgrade with pg_upgrade";
+    };
+
     assertions = [
       {
         assertion = lib.all (u: lib.elem u.name cfg.clients) config.services.postgresql.ensureUsers;

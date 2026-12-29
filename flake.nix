@@ -41,13 +41,20 @@
     };
   };
   outputs =
-    { nixpkgs, ... }@inputs:
+    { self, nixpkgs, ... }@inputs:
     let
       devices = import ./devices;
       identities = import ./identities.nix;
       inventory = import ./inventory.nix;
       system = "x86_64-linux";
       topology = import ./topology.nix;
+      pkgs = nixpkgs.legacyPackages.${system};
+      pins = import ./tools/pins.nix {
+        inherit pkgs;
+        inherit (nixpkgs) lib;
+        inherit (self) nixosConfigurations;
+        lockFile = ./flake.lock;
+      };
       specialArgs = {
         inherit
           devices
@@ -60,6 +67,15 @@
       };
     in
     {
+      apps.${system}.pins = {
+        type = "app";
+        program = nixpkgs.lib.getExe pins.report;
+        meta = {
+          description = "Check pins";
+        };
+      };
+      checks.${system}.pins = pins.check;
+
       nixosConfigurations = {
         bifrost = nixpkgs.lib.nixosSystem {
           inherit specialArgs;

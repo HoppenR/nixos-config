@@ -4,6 +4,7 @@
     ./greetd.nix
     ./home-assistant.nix
     ./openssh.nix
+    ./pins.nix
     ./relations.nix
     ./adguardhome.nix
     ./proxmox.nix

@@ -9,7 +9,7 @@ let
   cfg = config.lab.endpoints;
   hostName = config.networking.hostName;
   package = pkgs.caddy.withPlugins {
-    plugins = [ "github.com/caddy-dns/cloudflare@v0.2.4" ];
+    plugins = [ "github.com/caddy-dns/cloudflare@${config.lab.pins.caddy-dns-cloudflare.current}" ];
     hash = "sha256-rpvV/CHi6aqTqJbMtoSDuOUIENkhOdXwbOiXtOkJEmw=";
   };
   sitesOf = exposure: lib.filter (s: s.exposure == exposure) (lib.attrValues cfg.sites);
@@ -217,6 +217,12 @@ let
 in
 {
   config = lib.mkIf cfg.enable {
+    lab.pins.caddy-dns-cloudflare = {
+      github = "caddy-dns/cloudflare";
+      current = "v0.2.4";
+      update = "set hash in the withPlugins-block (build once with lib.fakeHash)";
+    };
+
     assertions = [
       {
         assertion = publicSites != [ ] -> publicNs != null && (nsCfg publicNs).uplink == "direct";
