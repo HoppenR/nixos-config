@@ -66,6 +66,10 @@ in
     openssh.enable = true;
   };
 
+  security = {
+    run0.persistentAuth.enableRemote = true;
+  };
+
   services = {
     pipewire.enable = false;
   };

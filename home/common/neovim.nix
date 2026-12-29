@@ -5,9 +5,6 @@
   pkgs,
   ...
 }:
-let
-  debugpyVenv = pkgs.python3.withPackages (ps: [ ps.debugpy ]);
-in
 {
   options.lab.neovim = {
     useOsc52 = lib.mkEnableOption "enable osc52 ssh copy/paste";

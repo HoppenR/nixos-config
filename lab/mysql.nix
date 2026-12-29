@@ -13,7 +13,8 @@
     services = {
       mysql = {
         enable = true;
-        package = pkgs.mariadb;
+        # TODO: update?
+        package = pkgs.mariadb_114;
         dataDir = "/replicated/db/mariadb";
         settings.mysqld = {
           innodb_checksum_algorithm = "crc32";

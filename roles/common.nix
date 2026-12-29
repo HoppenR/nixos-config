@@ -210,8 +210,7 @@ in
       enable = true;
       persistentAuth = {
         enable = true;
-        # TODO: allow remote persistent auth?
-        enableRemote = false;
+        enableRemote = lib.mkDefault false;
       };
     };
   };

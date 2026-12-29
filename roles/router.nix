@@ -179,6 +179,10 @@ in
     };
   };
 
+  security = {
+    run0.persistentAuth.enableRemote = true;
+  };
+
   services = {
     nscd.enable = false;
     pipewire.enable = false;

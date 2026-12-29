@@ -1,6 +1,7 @@
 {
-  config,
   lib,
+  config,
+  pkgs,
   ...
 }:
 let
@@ -51,6 +52,8 @@ in
     services = {
       postgresql = {
         enable = true;
+        # TODO: migrate to postgres 18.7
+        package = pkgs.postgresql_17;
         dataDir = "/replicated/db/postgres";
         initdbArgs = [ "--data-checksums" ];
         settings = {

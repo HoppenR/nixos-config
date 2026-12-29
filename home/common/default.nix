@@ -303,7 +303,6 @@
       };
       shellAliases = {
         edit-var = "builtin vared -i edit-command-line";
-        zc = "zcalc";
       };
     };
   };

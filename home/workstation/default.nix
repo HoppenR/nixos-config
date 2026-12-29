@@ -69,14 +69,15 @@ in
 
       inherit (pkgs)
         ddcutil
+        freecad-wayland
         koreader
         libnotify
         mpv
         nix-output-monitor
         scrcpy
-        wl-clipboard
         telegram-desktop
         wezterm
+        wl-clipboard
         ;
       inherit (pkgs.wezterm)
         terminfo

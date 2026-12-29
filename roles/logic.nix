@@ -130,6 +130,10 @@ in
     }
   ];
 
+  security = {
+    run0.persistentAuth.enableRemote = true;
+  };
+
   services = {
     pipewire.enable = false;
   };
