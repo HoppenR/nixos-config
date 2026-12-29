@@ -11,6 +11,7 @@ in
   imports = [
     ./network.nix
     ./nftables.nix
+    ./ns-run.nix
   ];
 
   options.lab.namespaces = lib.mkOption {
