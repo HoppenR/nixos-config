@@ -1,0 +1,36 @@
+# Card holder by the entrance: a lever microswitch (COM -> GND, NO -> GPIO4) is
+# closed while card holder is slotted, so a broken lead reads as "cards missing"
+substitutions:
+  name: esp-card-holder-sensor
+  friendly_name: Card holder sensor
+
+packages:
+  common: !include common.yaml
+
+esphome:
+  area: Entrance
+
+esp32:
+  variant: ESP32
+  board: esp32dev
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+
+api:
+  encryption:
+    key: !secret esp_card_holder_sensor_api_key
+
+binary_sensor:
+  - platform: gpio
+    name: Card holder
+    id: card_holder
+    pin:
+      number: GPIO4
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+    filters:
+      - delayed_on: 50ms
+      - delayed_off: 50ms

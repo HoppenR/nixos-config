@@ -17,7 +17,7 @@
     ./crowdsec.nix
     ./ddns.nix
     ./dnsmasq.nix
-    ./esphome.nix
+    ./esphome
     ./endpoints
     ./hostapd.nix
     ./immich.nix
