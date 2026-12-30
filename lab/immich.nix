@@ -78,6 +78,8 @@ in
         settings = {
           machineLearning.enabled = false;
           server.externalDomain = "https://${config.lab.endpoints.sites."photos".hostname}";
+          backup.database.keepLastAmount = 3;
+          integrityChecks.checksumFiles.cronExpression = "0 3 1 * *";
         };
       };
 
