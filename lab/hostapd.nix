@@ -1,6 +1,7 @@
 {
   lib,
   config,
+  site,
   ...
 }:
 let
@@ -33,12 +34,12 @@ in
         wlan_24 = {
           band = "2g";
           channel = 0;
-          countryCode = "SE";
+          inherit (site) countryCode;
           # radio-wide: 1, 6 and 11 don't overlap, and many devices can't see 12-13
           settings.chanlist = "1 6 11";
           networks = {
             wlan_24 = {
-              ssid = "asgard_24";
+              ssid = "${site.wifi.mgmt}_24";
               bssid = mkBssid "00" config.lab.hostapd.bssid24;
               authentication = {
                 mode = "wpa3-sae-transition";
@@ -51,7 +52,7 @@ in
               };
             };
             wlan_24_guest = {
-              ssid = "midgard_24";
+              ssid = "${site.wifi.guest}_24";
               bssid = mkBssid "02" config.lab.hostapd.bssid24;
               authentication = {
                 mode = "wpa3-sae-transition";
@@ -63,7 +64,7 @@ in
               };
             };
             wlan_24_iot = {
-              ssid = "helheim";
+              ssid = site.wifi.iot;
               bssid = mkBssid "06" config.lab.hostapd.bssid24;
               apIsolate = true;
               authentication = {
@@ -83,11 +84,11 @@ in
         wlan_5 = {
           band = "5g";
           channel = 0;
-          countryCode = "SE";
+          inherit (site) countryCode;
           settings.chanlist = "36 40 44 48";
           networks = {
             wlan_5 = {
-              ssid = "asgard_5";
+              ssid = "${site.wifi.mgmt}_5";
               bssid = mkBssid "00" config.lab.hostapd.bssid5;
               authentication = {
                 mode = "wpa3-sae-transition";
@@ -104,7 +105,7 @@ in
               };
             };
             wlan_5_guest = {
-              ssid = "midgard_5";
+              ssid = "${site.wifi.guest}_5";
               bssid = mkBssid "02" config.lab.hostapd.bssid5;
               authentication = {
                 mode = "wpa3-sae-transition";

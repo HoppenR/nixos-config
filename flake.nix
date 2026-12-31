@@ -43,11 +43,17 @@
   outputs =
     { self, nixpkgs, ... }@inputs:
     let
-      devices = import ./devices;
-      identities = import ./identities.nix;
-      inventory = import ./inventory.nix;
+      devices = nixpkgs.lib.mapAttrs (
+        name: device:
+        let
+          esphome = ./devices + "/${name}/esphome.yaml";
+        in
+        device // nixpkgs.lib.optionalAttrs (builtins.pathExists esphome) { inherit esphome; }
+      ) (import ./data/devices.nix);
+      machines = import ./data/machines.nix;
+      people = import ./data/people.nix;
       system = "x86_64-linux";
-      topology = import ./topology.nix;
+      sites = import ./data/sites.nix;
       pkgs = nixpkgs.legacyPackages.${system};
       pins = import ./tools/pins.nix {
         inherit pkgs;
@@ -55,16 +61,30 @@
         inherit (self) nixosConfigurations;
         lockFile = ./flake.lock;
       };
-      specialArgs = {
-        inherit
-          devices
-          identities
-          inputs
-          inventory
-          system
-          topology
-          ;
-      };
+      # machines with a hosts/<name>/; each sees the others' configs as `nodes`
+      nodes =
+        nixpkgs.lib.genAttrs
+          (builtins.filter (name: builtins.pathExists (./hosts + "/${name}")) (builtins.attrNames machines))
+          (
+            name:
+            nixpkgs.lib.nixosSystem {
+              specialArgs = {
+                inherit
+                  devices
+                  people
+                  inputs
+                  machines
+                  nodes
+                  system
+                  sites
+                  ;
+              };
+              modules = [
+                (./hosts + "/${name}")
+                (./roles + "/${machines.${name}.role}.nix")
+              ];
+            }
+          );
     in
     {
       apps.${system}.pins = {
@@ -76,26 +96,6 @@
       };
       checks.${system}.pins = pins.check;
 
-      nixosConfigurations = {
-        bifrost = nixpkgs.lib.nixosSystem {
-          inherit specialArgs;
-          modules = [ ./hosts/bifrost ];
-        };
-
-        hoddmimir = nixpkgs.lib.nixosSystem {
-          inherit specialArgs;
-          modules = [ ./hosts/hoddmimir ];
-        };
-
-        rime = nixpkgs.lib.nixosSystem {
-          inherit specialArgs;
-          modules = [ ./hosts/rime ];
-        };
-
-        skadi = nixpkgs.lib.nixosSystem {
-          inherit specialArgs;
-          modules = [ ./hosts/skadi ];
-        };
-      };
+      nixosConfigurations = nodes;
     };
 }

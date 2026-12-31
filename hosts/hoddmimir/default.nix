@@ -1,7 +1,6 @@
 { ... }:
 {
   imports = [
-    ../../roles/storage.nix
     ./hardware-configuration.nix
   ];
 

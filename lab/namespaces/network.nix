@@ -49,12 +49,12 @@ let
           # nodad: a static address; services binding it at once (e.g. sshd) would fail
           # while duplicate address detection keeps it tentative
           ${ip} addr replace ${net.ip6 net.${name} hostName}/64 dev vlan-${name} nodad
-          ${ip} neighbor replace 172.26.${toString net.${name}}.1 lladdr "${ns.gatewayMac}" dev veth-${name}
+          ${ip} neighbor replace ${net.transit net.${name} 1} lladdr "${ns.gatewayMac}" dev veth-${name}
           ${sysctl} -w net.ipv4.conf.vlan-${name}.forwarding=1
           ${sysctl} -w net.ipv4.conf.vlan-${name}.rp_filter=1
           ${ip} link set veth-${name} up
-          ${ip} addr replace 172.26.${toString net.${name}}.2/30 dev veth-${name}
-          ${ip} route replace default via 172.26.${toString net.${name}}.1
+          ${ip} addr replace ${net.transit net.${name} 2}/30 dev veth-${name}
+          ${ip} route replace default via ${net.transit net.${name} 1}
           ${sysctl} -w net.ipv4.conf.veth-${name}.forwarding=1
           ${sysctl} -w net.ipv4.conf.veth-${name}.rp_filter=1
         '';

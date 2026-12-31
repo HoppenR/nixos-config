@@ -1,27 +1,25 @@
 # The router's side of the client's lab.endpoints: DNS records for every site, and
 # the routes to caddy-public (from mgmt and VPN) and caddy-internal (from VPN).
 {
-  inputs,
+  nodes,
   lib,
   config,
   pkgs,
   relations,
-  inventory,
-  topology,
+  site,
   net,
   ...
 }:
 let
   rel = relations.endpoints;
-  top = topology.${inventory.${config.networking.hostName}.topology};
   client = lib.head rel.clients;
-  endpoints = inputs.self.nixosConfigurations.${client}.config.lab.endpoints;
+  endpoints = nodes.${client}.config.lab.endpoints;
   ns = endpoints.public.namespace;
   public4 = net.ip net.${ns} client;
   public6 = net.ip6 net.${ns} client;
   vpn = config.lab.wireguard;
   sources = lib.concatStringsSep ", " (
-    [ (net.subnet net.mgmt top) ] ++ lib.optional vpn.enable vpn.subnet
+    [ (net.subnet net.mgmt site) ] ++ lib.optional vpn.enable vpn.subnet
   );
   toPublic = iif: oif: ''
     iifname "${iif}" oifname "${oif}" ip saddr { ${sources} } ip daddr ${public4} tcp dport { 80, 443 } accept

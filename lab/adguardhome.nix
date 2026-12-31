@@ -3,19 +3,16 @@
   config,
   pkgs,
   relations,
-  inventory,
-  topology,
+  site,
   net,
   ...
 }:
 let
   rel = relations.adguardhome;
-  machine = inventory.${config.networking.hostName};
-  top = topology.${machine.topology};
   client = lib.head rel.clients;
   # substituted at service start, so the hash never enters the nix store
   adminPasswordHashPlaceholder = "@ADMIN_PASSWORD_HASH@";
-  certificate = ../keys/adguardhome-certificate.crt;
+  certificate = site.keys + "/adguardhome-certificate.crt";
 in
 {
   config = lib.mkIf rel.isActive (
@@ -111,8 +108,8 @@ in
               dhcpv4 = {
                 gateway_ip = net.ip net.mgmt config.networking.hostName;
                 subnet_mask = "255.255.255.0";
-                range_start = "${top.ipBase}.${toString net.mgmt}.127";
-                range_end = "${top.ipBase}.${toString net.mgmt}.254";
+                range_start = "${site.ipBase}.${toString net.mgmt}.127";
+                range_end = "${site.ipBase}.${toString net.mgmt}.254";
                 lease_duration = 86400;
               };
               dhcpv6 = {
@@ -124,8 +121,8 @@ in
               allowed_clients = [
                 "127.0.0.1"
                 "::1"
-                (net.subnet net.mgmt top)
-                (net.subnet6 net.mgmt top)
+                (net.subnet net.mgmt site)
+                (net.subnet6 net.mgmt site)
               ];
               bind_hosts = [
                 "127.0.0.1"
@@ -148,8 +145,8 @@ in
               private_networks = [
                 "127.0.0.1/8"
                 "::1/128"
-                (net.subnet net.mgmt top)
-                (net.subnet6 net.mgmt top)
+                (net.subnet net.mgmt site)
+                (net.subnet6 net.mgmt site)
               ];
               # prefer TLS over QUIC: an idle QUIC connection outlives bifrost's UDP NAT mapping
               # and then times out ("deadline exceeded" in the journal)

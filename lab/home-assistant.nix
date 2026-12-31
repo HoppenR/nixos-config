@@ -1,4 +1,5 @@
 {
+  site,
   config,
   lib,
   pkgs,
@@ -56,7 +57,7 @@ in
         user = "hass";
         group = "hass";
         mountpoint = "backups";
-        sshKeyPublic = lib.mkIf rel.isHost ../keys/id_sftp_home-assistant.pub;
+        sshKeyPublic = lib.mkIf rel.isHost (site.keys + "/id_sftp_home-assistant.pub");
         sshKeySecret = lib.mkIf rel.isClient config.sops.secrets."sftp-home-assistant-ssh-key".path;
       };
     })

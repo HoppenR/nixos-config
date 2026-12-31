@@ -1,10 +1,10 @@
 {
   config,
   inputs,
+  nodes,
   lib,
   pkgs,
-  inventory,
-  topology,
+  site,
   net,
   writeZshBin,
   ...
@@ -62,15 +62,12 @@ let
         -- \
         $program "$@"
   '';
-
-  machine = inventory.${config.networking.hostName};
-  top = topology.${machine.topology};
-  inherit (top) gateway;
+  inherit (site) gateway;
   localsendPort = 53317;
 
   # nrs <host> [action] [nixos-rebuild options]: build with nom, then activate here or on
   # the host over SSH (the build is done by then, so nom never hides the sudo prompt)
-  hosts = lib.attrNames inputs.self.nixosConfigurations;
+  hosts = lib.attrNames nodes;
   actions = [
     "switch"
     "boot"
@@ -165,7 +162,7 @@ in
 
   home-manager = {
     users = {
-      ${config.lab.mainUser} = import ../home/workstation;
+      ${config.lab.mainUser} = import ../users/workstation;
     };
   };
 
@@ -207,7 +204,7 @@ in
       };
       # LocalSend on Wi-Fi only from home: the interface also joins foreign networks
       extraInputRules = ''
-        iifname "laptop-wifi" ip saddr ${net.subnet net.mgmt top} meta l4proto { tcp, udp } th dport ${toString localsendPort} accept
+        iifname "laptop-wifi" ip saddr ${net.subnet net.mgmt site} meta l4proto { tcp, udp } th dport ${toString localsendPort} accept
       '';
     };
     wireless.iwd = {

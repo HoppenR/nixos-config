@@ -1,4 +1,5 @@
 {
+  site,
   lib,
   config,
   pkgs,
@@ -26,7 +27,7 @@ in
       lab.rcloneMounts.services."booklore" = {
         enable = true;
         allowOther = true;
-        sshKeyPublic = lib.mkIf rel.isHost ../keys/id_sftp_booklore.pub;
+        sshKeyPublic = lib.mkIf rel.isHost (site.keys + "/id_sftp_booklore.pub");
         sshKeySecret = lib.mkIf rel.isClient config.sops.secrets."sftp-booklore-ssh-key".path;
       };
     })

@@ -1,6 +1,7 @@
 {
   config,
-  identities,
+  people,
+  machines,
   lib,
   pkgs,
   relations,
@@ -45,7 +46,7 @@ in
         };
         services.zfs.zed = {
           settings = {
-            ZED_EMAIL_ADDR = [ identities.people.christoffer.email ];
+            ZED_EMAIL_ADDR = map (a: people.${a}.email) machines.${config.networking.hostName}.admins;
             ZED_EMAIL_PROG = lib.getExe pkgs.msmtp;
             ZED_EMAIL_OPTS = "--read-recipients @ADDRESS@";
             ZED_NOTIFY_VERBOSE = true;

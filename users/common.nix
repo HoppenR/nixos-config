@@ -1,6 +1,6 @@
 {
   config,
-  identities,
+  people,
   inputs,
   lib,
   pkgs,
@@ -9,7 +9,7 @@
 {
   imports = [
     inputs.nix-index-database.homeModules.nix-index
-    ./neovim.nix
+    ./lab
   ];
 
   fonts.fontconfig.defaultFonts = {
@@ -75,7 +75,7 @@
         init.defaultBranch = "main";
         user = {
           name = "Christoffer Lundell";
-          email = identities.people.christoffer.email;
+          email = people.christoffer.email;
         };
       };
     };
@@ -91,7 +91,7 @@
       };
       publicKeys = [
         {
-          source = ../../keys/pgp_pub.asc;
+          source = ../keys/pgp_pub.asc;
           trust = 5;
         }
       ];

@@ -2,17 +2,15 @@
   config,
   lib,
   pkgs,
-  devices,
-  inventory,
+  siteDevices,
+  site,
   ...
 }:
 let
   port = 6052;
   hostname = "esphome.${config.networking.domain}";
   stateDir = "/var/lib/esphome";
-  # the ESPHome devices of this host's topology (devices/<name>/esphome.yaml)
-  site = inventory.${config.networking.hostName}.topology;
-  esphomeDevices = lib.filterAttrs (_: d: d.topology == site && d ? esphome) devices;
+  esphomeDevices = lib.filterAttrs (_: d: d ? esphome) siteDevices;
   names = lib.attrNames esphomeDevices;
   secretName = d: "${lib.replaceStrings [ "-" ] [ "_" ] d}_api_key";
   # shared by every device
@@ -83,7 +81,7 @@ in
           owner = "esphome";
           group = "esphome";
           content = ''
-            wifi_ssid: helheim
+            wifi_ssid: ${site.wifi.iot}
             wifi_password: "${config.sops.placeholder."esphome-wifi-password"}"
           ''
           + lib.concatMapStrings (d: ''

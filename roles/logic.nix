@@ -2,15 +2,12 @@
   config,
   lib,
   pkgs,
-  inventory,
-  topology,
   net,
+  site,
   ...
 }:
 let
-  machine = inventory.${config.networking.hostName};
-  top = topology.${machine.topology};
-  gateway = top.gateway;
+  gateway = site.gateway;
   frontpageSites =
     exposure:
     lib.concatStringsSep ";" (
@@ -64,7 +61,7 @@ in
 
   home-manager = {
     users = {
-      ${config.lab.mainUser} = import ../home/logic.nix;
+      ${config.lab.mainUser} = import ../users/server.nix;
     };
   };
 
@@ -85,7 +82,7 @@ in
       enable = true;
       public = {
         namespace = "guest";
-        allowedCountries = [ "SE" ];
+        allowedCountries = [ site.countryCode ];
       };
       sites = {
         "@" = {
@@ -95,7 +92,7 @@ in
           # bifrost, WireGuard pins each peer's address, and caddy-public trusts no
           # forwarding headers
           caddyConfig = ''
-            @mgmt client_ip ${net.subnet net.mgmt top} ${net.subnet6 net.mgmt top} ${net.subnet net.vpn top}
+            @mgmt client_ip ${net.subnet net.mgmt site} ${net.subnet6 net.mgmt site} ${net.subnet net.vpn site}
             vars public_sites "${frontpageSites "public"}"
             vars @mgmt internal_sites "${frontpageSites "internal"}"
             @frontpage path / /index.html

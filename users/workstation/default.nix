@@ -4,7 +4,7 @@
   lib,
   osConfig,
   pkgs,
-  identities,
+  people,
   writeZshBin,
   ...
 }:
@@ -100,7 +100,6 @@ in
 
   imports = [
     inputs.caelestia-shell.homeManagerModules.default
-    ../lab/hyprland.nix
     ./hyprland-binds.nix
     ./caelestia.nix
   ];
@@ -199,7 +198,7 @@ in
         editor = "${lib.getExe pkgs.wezterm} start -- ${lib.getExe config.programs.neovim.finalPackage}";
         "editor.keyboardMode" = "vim";
         "sync.9.path" = "https://joplin.${osConfig.networking.domain}";
-        "sync.9.username" = identities.people.${mainUser}.email;
+        "sync.9.username" = people.${mainUser}.email;
         "sync.interval" = 300;
         "sync.target" = 9;
       };
@@ -209,7 +208,7 @@ in
       settings = {
         user = {
           name = "Christoffer Lundell";
-          email = identities.people.christoffer.email;
+          email = people.christoffer.email;
         };
         signing = {
           behavior = "own";

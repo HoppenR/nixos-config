@@ -2,14 +2,54 @@
   config,
   lib,
   pkgs,
-  inventory,
-  topology,
+  siteMachines,
+  site,
   net,
   ...
 }:
 let
-  machine = inventory.${config.networking.hostName};
-  top = topology.${machine.topology};
+  # VLAN -> its untagged Wi-Fi interfaces
+  vlans = {
+    mgmt = "wlan_24 wlan_5";
+    guest = "wlan_24_guest wlan_5_guest";
+    iot = "wlan_24_iot";
+  };
+  perVlan = f: lib.mapAttrs' f vlans;
+  transitNetworks = perVlan (
+    name: _:
+    lib.nameValuePair "25-veth-tr-${name}" {
+      matchConfig.Name = "veth-tr-${name}";
+      networkConfig = {
+        Address = "${net.transit net.${name} 1}/30";
+        VRF = "vrf-transit";
+        IPv4Forwarding = true;
+      };
+      linkConfig = {
+        MACAddress = config.lab.namespaces.${name}.gatewayMac;
+        RequiredForOnline = false;
+      };
+      routes = [
+        { Destination = "${net.transit net.${name} 2}/32"; }
+        {
+          Destination = net.subnet net.${name} site;
+          Gateway = net.transit net.${name} 2;
+        }
+      ];
+    }
+  );
+  wifiNetworks = perVlan (
+    name: interfaces:
+    lib.nameValuePair "35-br-lan-wifi-${name}" {
+      matchConfig.Name = interfaces;
+      bridgeVLANs = [
+        {
+          PVID = net.${name};
+          EgressUntagged = net.${name};
+        }
+      ];
+      networkConfig.Bridge = "br-lan";
+    }
+  );
 in
 {
   imports = [
@@ -32,9 +72,10 @@ in
     {
       assertion =
         let
-          ids = lib.mapAttrsToList (_: v: v.id) inventory;
+          ids = lib.mapAttrsToList (_: v: v.id) siteMachines;
         in
         builtins.length (lib.unique ids) == builtins.length ids;
+      message = "machines: ids must be unique per site (they are the last octet on every VLAN)";
     }
   ];
 
@@ -83,7 +124,7 @@ in
 
   home-manager = {
     users = {
-      ${config.lab.mainUser} = import ../home/router.nix;
+      ${config.lab.mainUser} = import ../users/server.nix;
     };
   };
 
@@ -111,7 +152,7 @@ in
         extraHosts = lib.concatMapStrings (hostName: ''
           ${net.ip net.mgmt hostName} ${hostName}.${config.networking.domain}
           ${net.ip6 net.mgmt hostName} ${hostName}.${config.networking.domain}
-        '') (lib.attrNames inventory);
+        '') (lib.attrNames siteMachines);
         firewall.extraForwardRules = ''
           iifname "vlan-mgmt" oifname "veth-mgmt" accept
         '';
@@ -159,10 +200,10 @@ in
       extraForwardRules = ''
         iifname "vrf-transit" oifname "wan0" ip saddr { ${
           lib.concatStringsSep ", " [
-            (net.subnet net.mgmt top)
-            (net.subnet net.guest top)
-            "172.26.${toString net.mgmt}.2"
-            "172.26.${toString net.guest}.2"
+            (net.subnet net.mgmt site)
+            (net.subnet net.guest site)
+            (net.transit net.mgmt 2)
+            (net.transit net.guest 2)
           ]
         } } accept
       '';
@@ -217,145 +258,47 @@ in
         };
       };
     };
-    networks = {
-      "10-vrf-transit" = {
-        matchConfig.Name = "vrf-transit";
-        networkConfig = {
-          IPv4Forwarding = true;
-          IPv4ReversePathFilter = "strict";
+    networks =
+      transitNetworks
+      // wifiNetworks
+      // {
+        "10-vrf-transit" = {
+          matchConfig.Name = "vrf-transit";
+          networkConfig = {
+            IPv4Forwarding = true;
+            IPv4ReversePathFilter = "strict";
+          };
+        };
+        "30-br-lan-server" = {
+          matchConfig.Name = "br-lan";
+          networkConfig = {
+            DHCP = false;
+            IPv6AcceptRA = false;
+            KeepConfiguration = "static";
+            LinkLocalAddressing = false;
+          };
+          bridgeVLANs = map (vlan: { VLAN = vlan; }) (
+            lib.sort lib.lessThan (lib.mapAttrsToList (name: _: net.${name}) vlans)
+          );
+        };
+        # IPv4 only until the ISP offers IPv6 (every forward rule and route is IPv4)
+        "40-wan" = {
+          matchConfig.Name = "wan0";
+          networkConfig = {
+            DHCP = "ipv4";
+            IPv4Forwarding = true;
+            IPv4ReversePathFilter = "strict";
+            IPv6AcceptRA = false;
+            IPv6SendRA = false;
+            VRF = "vrf-transit";
+          };
+          dhcpV4Config = {
+            RouteMetric = 10;
+            UseDNS = false;
+            UseHostname = false;
+            UseRoutes = true;
+          };
         };
       };
-      "25-veth-tr-mgmt" = {
-        matchConfig.Name = "veth-tr-mgmt";
-        networkConfig = {
-          Address = "172.26.10.1/30";
-          VRF = "vrf-transit";
-          IPv4Forwarding = true;
-        };
-        linkConfig = {
-          MACAddress = config.lab.namespaces.mgmt.gatewayMac;
-          RequiredForOnline = false;
-        };
-        routes = [
-          {
-            Destination = "172.26.10.2/32";
-          }
-          {
-            Destination = net.subnet net.mgmt top;
-            Gateway = "172.26.10.2";
-          }
-        ];
-      };
-      "25-veth-tr-guest" = {
-        matchConfig.Name = "veth-tr-guest";
-        networkConfig = {
-          Address = "172.26.20.1/30";
-          VRF = "vrf-transit";
-          IPv4Forwarding = true;
-        };
-        linkConfig = {
-          MACAddress = config.lab.namespaces.guest.gatewayMac;
-          RequiredForOnline = false;
-        };
-        routes = [
-          {
-            Destination = "172.26.20.2/32";
-          }
-          {
-            Destination = net.subnet net.guest top;
-            Gateway = "172.26.20.2";
-          }
-        ];
-      };
-      "25-veth-tr-iot" = {
-        matchConfig.Name = "veth-tr-iot";
-        networkConfig = {
-          Address = "172.26.30.1/30";
-          VRF = "vrf-transit";
-          IPv4Forwarding = true;
-        };
-        linkConfig = {
-          MACAddress = config.lab.namespaces.iot.gatewayMac;
-          RequiredForOnline = false;
-        };
-        routes = [
-          {
-            Destination = "172.26.30.2/32";
-          }
-          {
-            Destination = net.subnet net.iot top;
-            Gateway = "172.26.30.2";
-          }
-        ];
-      };
-      "30-br-lan-server" = {
-        matchConfig.Name = "br-lan";
-        networkConfig = {
-          DHCP = false;
-          IPv6AcceptRA = false;
-          KeepConfiguration = "static";
-          LinkLocalAddressing = false;
-        };
-        bridgeVLANs = [
-          { VLAN = 10; }
-          { VLAN = 20; }
-          { VLAN = 30; }
-        ];
-      };
-      "35-br-lan-wifi-mgmt" = {
-        matchConfig.Name = "wlan_24 wlan_5";
-        bridgeVLANs = [
-          {
-            PVID = 10;
-            EgressUntagged = 10;
-          }
-        ];
-        networkConfig = {
-          Bridge = "br-lan";
-        };
-      };
-      "35-br-lan-wifi-guest" = {
-        matchConfig.Name = "wlan_24_guest wlan_5_guest";
-        bridgeVLANs = [
-          {
-            PVID = 20;
-            EgressUntagged = 20;
-          }
-        ];
-        networkConfig = {
-          Bridge = "br-lan";
-        };
-      };
-      "35-br-lan-wifi-iot" = {
-        matchConfig.Name = "wlan_24_iot";
-        bridgeVLANs = [
-          {
-            PVID = 30;
-            EgressUntagged = 30;
-          }
-        ];
-        networkConfig = {
-          Bridge = "br-lan";
-        };
-      };
-      # IPv4 only until the ISP offers IPv6 (every forward rule and route is IPv4)
-      "40-wan" = {
-        matchConfig.Name = "wan0";
-        networkConfig = {
-          DHCP = "ipv4";
-          IPv4Forwarding = true;
-          IPv4ReversePathFilter = "strict";
-          IPv6AcceptRA = false;
-          IPv6SendRA = false;
-          VRF = "vrf-transit";
-        };
-        dhcpV4Config = {
-          RouteMetric = 10;
-          UseDNS = false;
-          UseHostname = false;
-          UseRoutes = true;
-        };
-      };
-    };
   };
 }

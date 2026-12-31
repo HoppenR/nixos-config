@@ -1,7 +1,6 @@
 { ... }:
 {
   imports = [
-    ../../roles/router.nix
     ./hardware-configuration.nix
   ];
 
@@ -20,7 +19,7 @@
     wireguard.peers = {
       phone = {
         id = 2;
-        publicKeyFile = ../../keys/wg-phone.pub;
+        publicKeyFile = ../../keys/home/wg-phone.pub;
       };
     };
   };

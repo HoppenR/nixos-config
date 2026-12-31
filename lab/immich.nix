@@ -1,4 +1,5 @@
 {
+  site,
   lib,
   config,
   pkgs,
@@ -23,7 +24,7 @@ in
       lab.rcloneMounts.services."immich" = {
         enable = true;
         mountpoint = "media";
-        sshKeyPublic = lib.mkIf rel.isHost ../keys/id_sftp_immich.pub;
+        sshKeyPublic = lib.mkIf rel.isHost (site.keys + "/id_sftp_immich.pub");
         sshKeySecret = lib.mkIf rel.isClient config.sops.secrets."sftp-immich-ssh-key".path;
       };
     })

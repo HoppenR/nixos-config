@@ -1,14 +1,12 @@
 {
   config,
   lib,
-  inventory,
-  topology,
+  site,
   net,
   ...
 }:
 let
-  machine = inventory.${config.networking.hostName};
-  gateway = topology.${machine.topology}.gateway;
+  inherit (site) gateway;
 in
 {
   imports = [
@@ -47,7 +45,7 @@ in
 
   home-manager = {
     users = {
-      ${config.lab.mainUser} = import ../home/storage.nix;
+      ${config.lab.mainUser} = import ../users/server.nix;
     };
   };
 

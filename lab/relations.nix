@@ -1,65 +1,36 @@
+# Resolves data/relations.nix at this host's site: host and clients as host names, and
+# whether this host takes part. A relation is inactive where its host role is missing.
 {
   config,
   lib,
+  site,
+  hostsWith,
   ...
 }:
 let
-  relations = {
-    adguardhome = {
-      enabled = true;
-      clients = lib.singleton "skadi";
-      host = "bifrost";
-    };
-    endpoints = {
-      enabled = true;
-      clients = [ "skadi" ];
-      host = "bifrost";
-    };
-    # clients: controllers that may connect to the IoT devices
-    iot = {
-      enabled = true;
-      clients = [ "skadi" ];
-      host = "bifrost";
-    };
-    proxmox = {
-      enabled = true;
-      clients = [ "skadi" ];
-      host = "yggdrasil";
-    };
-    rcloneMounts = {
-      enabled = true;
-      clients = [ "skadi" ];
-      host = "hoddmimir";
-    };
-    streams = {
-      enabled = true;
-      clients = [ "rime" ];
-      host = "skadi";
-    };
-    zfsReplication = {
-      enabled = true;
-      clients = [ "skadi" ];
-      host = "hoddmimir";
-    };
-    zed = {
-      enabled = true;
-      clients = [ "hoddmimir" ];
-      host = "skadi";
-    };
-  };
+  relations = import ../data/relations.nix;
 
   hostName = config.networking.hostName;
-  decorate =
+  resolve =
     _: rel:
-    rel
-    // rec {
-      isHost = hostName == rel.host;
-      isClient = builtins.elem hostName rel.clients;
-      isActive = rel.enabled && (isHost || isClient);
+    let
+      hosts = hostsWith site.name rel.host;
+      host = lib.head (hosts ++ [ null ]);
+      clients = lib.concatMap (hostsWith site.name) rel.clients;
+    in
+    rec {
+      inherit host clients;
+      isHost = host != null && hostName == host;
+      isClient = host != null && lib.elem hostName clients;
+      isActive = isHost || isClient;
     };
 in
 {
-  config._module.args = {
-    relations = lib.mapAttrs decorate relations;
+  config = {
+    _module.args.relations = lib.mapAttrs resolve relations;
+    assertions = lib.mapAttrsToList (name: rel: {
+      assertion = lib.length (hostsWith site.name rel.host) <= 1;
+      message = "relation ${name}: more than one ${rel.host} at site ${site.name}";
+    }) relations;
   };
 }

@@ -1,14 +1,14 @@
 {
   config,
   lib,
-  inventory,
-  topology,
+  machines,
+  siteMachines,
+  site,
   net,
   ...
 }:
 let
-  machine = inventory.${config.networking.hostName};
-  top = topology.${machine.topology};
+  machine = machines.${config.networking.hostName};
 in
 {
   options.lab.dnsmasq = {
@@ -59,7 +59,7 @@ in
               lib.optional (
                 hostData ? mac && hostData != machine
               ) "${hostData.mac},${net.ip net.guest hostName},${hostName}"
-            ) inventory
+            ) siteMachines
           );
           dhcp-option = [
             "option:router,${net.ip net.guest config.networking.hostName}"
@@ -68,7 +68,7 @@ in
             "option6:dns-server,[${net.ip6 net.guest config.networking.hostName}]"
           ];
           dhcp-range = [
-            "${top.ipBase}.${toString net.guest}.127,${top.ipBase}.${toString net.guest}.254,24h"
+            "${site.ipBase}.${toString net.guest}.127,${site.ipBase}.${toString net.guest}.254,24h"
             "::,constructor:vlan-guest,ra-stateless,64"
           ];
           server = [

@@ -1,15 +1,29 @@
 {
   config,
-  identities,
+  devices,
+  people,
   inputs,
   lib,
   pkgs,
-  inventory,
-  topology,
+  machines,
+  sites,
   ...
 }:
 let
-  machine = inventory.${config.networking.hostName};
+  machine = machines.${config.networking.hostName};
+  # the machines of a role at a site
+  hostsWith =
+    siteName: role:
+    lib.attrNames (lib.filterAttrs (_: m: m.site == siteName && m.role == role) machines);
+  routerOf = siteName: lib.head (hostsWith siteName "router" ++ [ null ]);
+  siteMachines = lib.filterAttrs (_: m: m.site == machine.site) machines;
+  siteDevices = lib.filterAttrs (_: d: d.site == machine.site) devices;
+  # this host's row in data/sites.nix
+  site = sites.${machine.site} // {
+    keys = ../keys + "/${machine.site}";
+    name = machine.site;
+    gateway = routerOf machine.site;
+  };
   writeZsh = pkgs.writers.makeScriptWriter { interpreter = lib.getExe pkgs.zsh; };
   writeZshBin = name: text: pkgs.writeScriptBin name ("#!${lib.getExe pkgs.zsh}\n" + text);
 
@@ -23,18 +37,20 @@ let
     ip =
       vlan: hostName:
       let
-        host = inventory.${hostName};
-        base = topology.${host.topology}.ipBase;
+        host = machines.${hostName};
+        base = sites.${host.site}.ipBase;
       in
       "${base}.${toString vlan}.${toString host.id}";
     ip6 =
       vlan: hostName:
       let
-        host = inventory.${hostName};
-        base = topology.${host.topology}.ip6Base;
+        host = machines.${hostName};
+        base = sites.${host.site}.ip6Base;
       in
       "${base}:${toString vlan}::${toString host.id}";
-    gatewayFor = hostName: topology.${inventory.${hostName}.topology}.gateway;
+    gatewayFor = hostName: routerOf machines.${hostName}.site;
+    # the /30 between the router's vrf-transit (.1) and its ns-<vlan> (.2)
+    transit = vlan: n: "172.26.${toString vlan}.${toString n}";
   };
 in
 {
@@ -48,7 +64,17 @@ in
     inputs.sops-nix.nixosModules.sops
   ];
 
-  _module.args = { inherit net writeZsh writeZshBin; };
+  _module.args = {
+    inherit
+      hostsWith
+      net
+      site
+      siteMachines
+      siteDevices
+      writeZsh
+      writeZshBin
+      ;
+  };
 
   boot = {
     loader = {
@@ -114,13 +140,13 @@ in
     extraSpecialArgs = {
       inherit
         inputs
-        identities
+        people
         writeZsh
         writeZshBin
         ;
     };
     users = {
-      ${config.lab.mainUser} = ../home/common;
+      ${config.lab.mainUser} = ../users/common.nix;
     };
   };
 
@@ -136,7 +162,7 @@ in
   };
 
   networking = {
-    domain = "hoppenr.xyz";
+    inherit (site) domain;
     nftables.enable = true;
     firewall.backend = "nftables";
     resolvconf.enable = lib.mkDefault false;
@@ -172,7 +198,7 @@ in
           (net.ip6 net.mgmt hostName)
         ];
         inherit (hostData) publicKey;
-      }) (lib.filterAttrs (_: hostData: hostData ? publicKey) inventory);
+      }) (lib.filterAttrs (_: hostData: hostData ? publicKey) siteMachines);
       extraConfig =
         let
           mainuserHome = config.home-manager.users.${config.lab.mainUser};
@@ -190,7 +216,7 @@ in
   };
 
   sops = {
-    defaultSopsFile = ../secrets/secrets.yaml;
+    defaultSopsFile = ../secrets + "/${machine.site}.yaml";
     age = {
       keyFile = "/persist/var/lib/sops-nix/age-pq.txt";
       sshKeyPaths = lib.mkForce [ ];
@@ -239,7 +265,7 @@ in
     };
   };
 
-  time.timeZone = "Europe/Stockholm";
+  time.timeZone = site.timeZone;
 
   users = {
     mutableUsers = false;
@@ -257,9 +283,7 @@ in
         isNormalUser = true;
         uid = 1000;
         shell = pkgs.zsh;
-        openssh.authorizedKeys.keys = lib.concatMap (
-          name: identities.people.${name}.publicKeys
-        ) machine.admins;
+        openssh.authorizedKeys.keys = lib.concatMap (name: people.${name}.publicKeys) machine.admins;
       };
       "root" = {
         hashedPassword = null;

@@ -1,4 +1,5 @@
 {
+  site,
   config,
   lib,
   pkgs,
@@ -84,7 +85,7 @@ in
             uid = 993;
             group = "syncoid";
             isSystemUser = true;
-            openssh.authorizedKeys.keyFiles = [ ../keys/id_syncoid_replicate.pub ];
+            openssh.authorizedKeys.keyFiles = [ (site.keys + "/id_syncoid_replicate.pub") ];
             shell = pkgs.bashInteractive;
           };
         };

@@ -1,15 +1,13 @@
 {
   config,
   lib,
-  inventory,
-  topology,
+  site,
   net,
   ...
 }:
 let
   cfg = config.lab.wireguard;
-  top = topology.${inventory.${config.networking.hostName}.topology};
-  vpnBase = "${top.ipBase}.${toString net.vpn}";
+  vpnBase = "${site.ipBase}.${toString net.vpn}";
   vrfTable = config.systemd.network.netdevs."10-vrf-transit".vrfConfig.Table;
   # marks WireGuard's own UDP packets, routed via the VRF (the root has no default route)
   fwmark = 51820;

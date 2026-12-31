@@ -19,6 +19,7 @@ in
 {
   lab = {
     hyprland = {
+      enable = true;
       uwsm = osConfig.programs.hyprland.withUWSM;
       monitors = monitors;
       binds = [

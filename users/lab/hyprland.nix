@@ -116,6 +116,7 @@ let
 in
 {
   options.lab.hyprland = {
+    enable = lib.mkEnableOption "Hyprland";
     uwsm = lib.mkEnableOption "Enable UWSM integration";
     monitors = lib.mkOption {
       type = lib.types.listOf lib.types.attrs;
@@ -131,7 +132,7 @@ in
     };
   };
 
-  config = {
+  config = lib.mkIf config.lab.hyprland.enable {
     wayland.windowManager.hyprland = {
       enable = true;
       systemd.enable = !config.lab.hyprland.uwsm;

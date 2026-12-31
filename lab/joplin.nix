@@ -1,4 +1,5 @@
 {
+  site,
   lib,
   config,
   pkgs,
@@ -21,7 +22,7 @@ in
       lab.rcloneMounts.services."joplin" = {
         enable = true;
         allowOther = true;
-        sshKeyPublic = lib.mkIf rel.isHost ../keys/id_sftp_joplin.pub;
+        sshKeyPublic = lib.mkIf rel.isHost (site.keys + "/id_sftp_joplin.pub");
         sshKeySecret = lib.mkIf rel.isClient config.sops.secrets."sftp-joplin-ssh-key".path;
       };
     })

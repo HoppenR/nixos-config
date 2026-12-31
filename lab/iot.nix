@@ -4,9 +4,8 @@
   config,
   lib,
   pkgs,
-  devices,
-  inventory,
-  topology,
+  siteDevices,
+  site,
   net,
   relations,
   ...
@@ -16,11 +15,9 @@ let
   rel = relations.iot;
   ns = config.lab.namespaces.iot;
   hostName = config.networking.hostName;
-  site = inventory.${hostName}.topology;
-  top = topology.${site};
   gateway = net.ip net.iot hostName;
-  subnet = net.subnet net.iot top;
-  deviceIp = d: "${top.ipBase}.${toString net.iot}.${toString d.id}";
+  subnet = net.subnet net.iot site;
+  deviceIp = d: "${site.ipBase}.${toString net.iot}.${toString d.id}";
   controllers = lib.concatMapStringsSep ", " (h: net.ip net.mgmt h) rel.clients;
   # each device only on its own ports; ping to all: ESPHome's device builder uses it to
   # show whether a device is online
@@ -46,8 +43,8 @@ let
     dhcp-leasefile=/var/lib/dnsmasq-iot/dnsmasq.leases
     # fixed addresses for declared devices; a small pool for new ones, so their
     # MAC shows up in the log
-    dhcp-range=${top.ipBase}.${toString net.iot}.0,static,24h
-    dhcp-range=${top.ipBase}.${toString net.iot}.200,${top.ipBase}.${toString net.iot}.249,1h
+    dhcp-range=${site.ipBase}.${toString net.iot}.0,static,24h
+    dhcp-range=${site.ipBase}.${toString net.iot}.200,${site.ipBase}.${toString net.iot}.249,1h
     ${lib.concatStrings (
       lib.mapAttrsToList (name: d: ''
         dhcp-host=${d.mac},${deviceIp d},${name}
@@ -62,15 +59,15 @@ in
     enable = lib.mkEnableOption "the IoT VLAN on the router";
     devices = lib.mkOption {
       readOnly = true;
-      default = lib.filterAttrs (_: d: d.topology == site) devices;
-      defaultText = lib.literalMD "the devices in `devices/` of this host's topology";
+      default = siteDevices;
+      defaultText = lib.literalMD "the devices in `data/devices.nix` of this host's site";
       description = "IoT devices: fixed address <ipBase>.<iot>.<id>, DNS <name>.iot.<domain> for mgmt";
       type = lib.types.attrsOf (
         lib.types.submodule (
           { config, ... }:
           {
             options = {
-              topology = lib.mkOption { type = lib.types.str; };
+              site = lib.mkOption { type = lib.types.str; };
               mac = lib.mkOption { type = lib.types.strMatching "([0-9a-f]{2}:){5}[0-9a-f]{2}"; };
               id = lib.mkOption {
                 type = lib.types.ints.between 2 199;

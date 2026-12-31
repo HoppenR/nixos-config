@@ -1,15 +1,10 @@
 {
   config,
   lib,
-  inventory,
-  topology,
+  site,
   net,
   ...
 }:
-let
-  machine = inventory.${config.networking.hostName};
-  top = topology.${machine.topology};
-in
 {
   options.lab.chrony = {
     enable = lib.mkEnableOption "enable chrony lab configuration";
@@ -40,8 +35,8 @@ in
         enable = true;
         enableNTS = true;
         extraConfig = ''
-          allow ${net.subnet net.mgmt top}
-          allow ${net.subnet6 net.mgmt top}
+          allow ${net.subnet net.mgmt site}
+          allow ${net.subnet6 net.mgmt site}
           bindaddress ${net.ip net.mgmt config.networking.hostName}
           bindaddress ${net.ip6 net.mgmt config.networking.hostName}
         '';
