@@ -16,7 +16,7 @@
     admins = [ "christoffer" ];
     id = 41;
     mac = "bc:24:11:51:3b:c5";
-    publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOX16F+D8ltI8YeXqiTYuAG2QtqVE1IkJ9MHKGcn7QLa root@skadi";
+    publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOX16F+D8ltI8YeXqiTYuAG2QtqVE1IkJ9MHKGcn7QLa skadi_host_key";
     role = "logic";
     site = "home";
   };
